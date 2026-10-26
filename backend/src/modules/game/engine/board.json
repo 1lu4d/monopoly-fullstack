@@ -1,0 +1,218 @@
+[
+  { "id": 0, "type": "go" },
+  {
+    "id": 1,
+    "type": "property",
+    "price": 60,
+    "name": "Mediterranean Avenue",
+    "color": 0,
+    "rent": [2, 10, 30, 90, 160, 250],
+    "housecost": 50
+  },
+  { "id": 2, "type": "chest" },
+  {
+    "id": 3,
+    "type": "property",
+    "price": 60,
+    "name": "Baltic Avenue",
+    "color": 0,
+    "rent": [4, 20, 60, 180, 320, 450],
+    "housecost": 50
+  },
+  { "id": 4, "type": "incometax" },
+  { "id": 5, "type": "plane", "price": 200, "name": "Reading Railroad" },
+  {
+    "id": 6,
+    "type": "property",
+    "price": 100,
+    "name": "Oriental Avenue",
+    "color": 1,
+    "rent": [6, 30, 90, 270, 400, 550],
+    "housecost": 50
+  },
+  { "id": 7, "type": "chance" },
+  {
+    "id": 8,
+    "type": "property",
+    "price": 100,
+    "name": "Vermont Avenue",
+    "color": 1,
+    "rent": [6, 30, 90, 270, 400, 550],
+    "housecost": 50
+  },
+  {
+    "id": 9,
+    "type": "property",
+    "price": 120,
+    "name": "Connecticut Avenue",
+    "color": 1,
+    "rent": [8, 40, 100, 300, 450, 600],
+    "housecost": 50
+  },
+  { "id": 10, "type": "jail" },
+  {
+    "id": 11,
+    "type": "property",
+    "price": 140,
+    "name": "St. Charles Place",
+    "color": 2,
+    "rent": [10, 50, 150, 450, 625, 750],
+    "housecost": 100
+  },
+  { "id": 12, "type": "company", "price": 150, "name": "Electric Company" },
+  {
+    "id": 13,
+    "type": "property",
+    "price": 140,
+    "name": "States Avenue",
+    "color": 2,
+    "rent": [10, 50, 150, 450, 625, 750],
+    "housecost": 100
+  },
+  {
+    "id": 14,
+    "type": "property",
+    "price": 160,
+    "name": "Virginia Avenue",
+    "color": 2,
+    "rent": [12, 60, 180, 500, 700, 900],
+    "housecost": 100
+  },
+  { "id": 15, "type": "plane", "price": 200, "name": "Pensilvania Railroad" },
+  {
+    "id": 16,
+    "type": "property",
+    "price": 180,
+    "name": "St. James Place",
+    "color": 3,
+    "rent": [14, 70, 200, 550, 750, 950],
+    "housecost": 100
+  },
+  { "id": 17, "type": "chest" },
+  {
+    "id": 18,
+    "type": "property",
+    "price": 180,
+    "name": "Tennessee Avenue",
+    "color": 3,
+    "rent": [14, 70, 200, 550, 750, 950],
+    "housecost": 100
+  },
+  {
+    "id": 19,
+    "type": "property",
+    "price": 200,
+    "name": "New York Avenue",
+    "color": 3,
+    "rent": [16, 80, 220, 600, 800, 1000],
+    "housecost": 100
+  },
+  { "id": 20, "type": "parking" },
+  {
+    "id": 21,
+    "type": "property",
+    "price": 220,
+    "name": "Kentucky Avenue",
+    "color": 4,
+    "rent": [18, 90, 250, 700, 875, 1050],
+    "housecost": 150
+  },
+  { "id": 22, "type": "chance" },
+  {
+    "id": 23,
+    "type": "property",
+    "price": 220,
+    "name": "Indiana Avenue",
+    "color": 4,
+    "rent": [18, 90, 250, 700, 875, 1050],
+    "housecost": 150
+  },
+  {
+    "id": 24,
+    "type": "property",
+    "price": 240,
+    "name": "Illinois Avenue",
+    "color": 4,
+    "rent": [20, 100, 300, 750, 925, 1100],
+    "housecost": 150
+  },
+  { "id": 25, "type": "plane", "price": 200, "name": "B. & O. Railroad" },
+  {
+    "id": 26,
+    "type": "property",
+    "price": 260,
+    "name": "Atlantic Avenue",
+    "color": 5,
+    "rent": [20, 110, 330, 800, 975, 1150],
+    "housecost": 150
+  },
+  {
+    "id": 27,
+    "type": "property",
+    "price": 260,
+    "name": "Ventor Avenue",
+    "color": 5,
+    "rent": [20, 110, 330, 800, 975, 1150],
+    "housecost": 150
+  },
+  { "id": 28, "type": "company", "price": 150, "name": "Water Works" },
+  {
+    "id": 29,
+    "type": "property",
+    "price": 280,
+    "name": "Marvin Gardens",
+    "color": 5,
+    "rent": [24, 120, 360, 850, 1025, 1200],
+    "housecost": 150
+  },
+  { "id": 30, "type": "gotojail" },
+  {
+    "id": 31,
+    "type": "property",
+    "price": 300,
+    "name": "Pacific Avenue",
+    "color": 6,
+    "rent": [26, 130, 390, 900, 1100, 1275],
+    "housecost": 200
+  },
+  {
+    "id": 32,
+    "type": "property",
+    "price": 300,
+    "name": "North Carolina Avenue",
+    "color": 6,
+    "rent": [26, 130, 390, 900, 1100, 1275],
+    "housecost": 200
+  },
+  { "id": 33, "type": "chest" },
+  {
+    "id": 34,
+    "type": "property",
+    "price": 320,
+    "name": "Pennsylvania Avenue",
+    "color": 6,
+    "rent": [28, 150, 450, 1000, 1200, 1400],
+    "housecost": 200
+  },
+  { "id": 35, "type": "plane", "price": 200, "name": "Short Line" },
+  { "id": 36, "type": "chance" },
+  {
+    "id": 37,
+    "type": "property",
+    "price": 350,
+    "name": "Park Palace",
+    "color": 7,
+    "rent": [35, 175, 500, 1100, 1300, 1500],
+    "housecost": 200
+  },
+  { "id": 38, "type": "100tax" },
+  {
+    "id": 39,
+    "type": "property",
+    "price": 400,
+    "name": "Broadwalk",
+    "color": 7,
+    "rent": [50, 200, 600, 1400, 1700, 2000],
+    "housecost": 200
+  }
+]
