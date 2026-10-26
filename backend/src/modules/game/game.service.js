@@ -11,9 +11,9 @@ export async function dispatch(roomId, userId, action) {
     if (action.type === ACTIONS.START) return await start(roomId, userId);
     const state = await repo.load(roomId);
     if (!state) throw new AppError(404, 'GAME_NOT_FOUND');
-    const next = applyAction(state, userId, action);
-    await repo.save(roomId, next);
-    return next;
+    const result = applyAction(state, userId, action); // { state, events }
+    await repo.save(roomId, result.state);
+    return result;
   } catch (e) {
     throw e instanceof GameRuleError ? new AppError(422, e.code) : e;
   }
@@ -26,5 +26,5 @@ async function start(roomId, userId) {
   const state = createGame(room.players);
   await rooms.markStarted(roomId);
   await repo.save(roomId, state);
-  return state;
+  return { state, events: [] };
 }

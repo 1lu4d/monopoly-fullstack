@@ -9,6 +9,9 @@ const actionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal(ACTIONS.START) }),
   z.object({ type: z.literal(ACTIONS.ROLL_DICE) }),
   z.object({ type: z.literal(ACTIONS.END_TURN) }),
+  z.object({ type: z.literal(ACTIONS.PAY_JAIL_FINE) }),
+  z.object({ type: z.literal(ACTIONS.USE_JAIL_CARD) }),
+  z.object({ type: z.literal(ACTIONS.DECLARE_BANKRUPTCY) }),
   z.object({
     type: z.literal(ACTIONS.BUY_ASSET),
     payload: z.object({ tileId: z.number().int().nonnegative() }),
@@ -26,11 +29,13 @@ export function registerGameHandlers(io, socket) {
     const parsed = actionSchema.safeParse(msg);
     if (!parsed.success) throw new AppError(400, 'BAD_ACTION');
 
-    const state = await service.dispatch(roomId, user.sub, parsed.data);
+    const { state, events } = await service.dispatch(roomId, user.sub, parsed.data);
 
     // Each viewer gets their own projection of the state.
     for (const s of await io.in(roomId).fetchSockets()) {
       s.emit(S2C.GAME_STATE, toPublicState(state, s.data.user.sub));
     }
+    // Public events (RENT_CHARGED, MOVED, ...) for animations and the game log.
+    if (events.length) io.to(roomId).emit(S2C.GAME_EVENTS, events);
   }));
 }

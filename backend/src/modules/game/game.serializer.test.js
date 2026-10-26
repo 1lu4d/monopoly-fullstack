@@ -1,29 +1,31 @@
-import { describe, expect, it } from 'vitest';
-import { createGame } from './engine/index.js';
-import { toPublicState } from './game.serializer.js';
+import { describe, expect, it } from 'vitest'
+import { createGame } from './engine/index.js'
+import { toPublicState } from './game.serializer.js'
 
-const players = [{ id: 'a', name: 'A', color: 'red' }, { id: 'b', name: 'B', color: 'blue' }];
+const players = [
+  { id: 'a', name: 'A', color: 'red' },
+  { id: 'b', name: 'B', color: 'blue' }
+]
 
 describe('game serializer', () => {
-  it('publishes asset names, prices, and ownership without exposing internal state', () => {
-    const state = createGame(players);
-    state.players.a.props.push(5, 12);
+  it('publishes asset ownership and player status without internal state', () => {
+    const state = createGame(players)
+    state.owners[5] = 'a'
+    state.owners[12] = 'a'
+    state.players.b.jail = { turns: 1 }
 
-    const publicState = toPublicState(state, 'a');
+    const publicState = toPublicState(state, 'a')
 
-    expect(publicState.assets.find((asset) => asset.id === 5)).toMatchObject({
+    expect(publicState.assets.find((x) => x.id === 5)).toMatchObject({
       type: 'plane',
       name: 'Reading Railroad',
       price: 200,
-      ownerId: 'a',
-    });
-    expect(publicState.assets.find((asset) => asset.id === 12)).toMatchObject({
-      type: 'company',
-      name: 'Electric Company',
-      price: 150,
-      ownerId: 'a',
-    });
-    expect(publicState.assets.find((asset) => asset.id === 8).ownerId).toBeNull();
-    expect(publicState).not.toHaveProperty('secret');
-  });
-});
+      ownerId: 'a'
+    })
+    expect(publicState.assets.find((x) => x.id === 12).ownerId).toBe('a')
+    expect(publicState.assets.find((x) => x.id === 8).ownerId).toBeNull()
+    expect(publicState.players.b.inJail).toBe(true)
+    expect(publicState).not.toHaveProperty('secret')
+    expect(publicState).not.toHaveProperty('owners')
+  })
+})

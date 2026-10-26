@@ -1,0 +1,158 @@
+import { ACTIONS } from '@monopoly/shared'
+import { BOARD, isPurchasableAsset } from './board.js'
+import { GameRuleError } from './errors.js'
+import {
+  currentPlayer,
+  currentPlayerId,
+  ownerOf,
+  tilesOwnedBy
+} from './selectors.js'
+import {
+  MAX_DOUBLES,
+  advanceTurn,
+  checkGameOver,
+  exitJailBeforeRoll,
+  moveAndResolve,
+  rollDie,
+  rollInJail,
+  sendToJail,
+  settleDebt
+} from './rules.js'
+
+const requirePhase = (state, ...phases) => {
+  if (!phases.includes(state.phase)) throw new GameRuleError('WRONG_PHASE')
+}
+
+function assetFromAction(action) {
+  const tileId = action.payload?.tileId
+  const tile = Number.isInteger(tileId) ? BOARD[tileId] : null
+  if (!tile || !isPurchasableAsset(tile)) {
+    throw new GameRuleError('NOT_PURCHASABLE_ASSET')
+  }
+  return tile
+}
+
+// who: 'current' = only the player whose turn it is.
+// Use who: 'any' for out-of-turn actions later (auctions, trades).
+export const actions = {
+  [ACTIONS.ROLL_DICE]: {
+    who: 'current',
+    run(state, _action, ctx) {
+      requirePhase(state, 'ROLL')
+      const player = currentPlayer(state)
+      const dice = [rollDie(ctx.rng), rollDie(ctx.rng)]
+      const isDouble = dice[0] === dice[1]
+      state.dice = dice
+      state.phase = 'ACTION'
+      state.extraRoll = false
+      ctx.events.push({ type: 'DICE_ROLLED', playerId: player.id, dice })
+
+      if (player.jail) return rollInJail(state, ctx, player, isDouble)
+
+      state.doubles = isDouble ? state.doubles + 1 : 0
+      if (state.doubles === MAX_DOUBLES) return sendToJail(state, ctx, player)
+      moveAndResolve(state, ctx, player, dice[0] + dice[1])
+      if (isDouble && !player.jail) state.extraRoll = true
+    }
+  },
+
+  [ACTIONS.PAY_JAIL_FINE]: {
+    who: 'current',
+    run: (state, _action, ctx) => exitJailBeforeRoll(state, ctx, 'fine')
+  },
+
+  [ACTIONS.USE_JAIL_CARD]: {
+    who: 'current',
+    run: (state, _action, ctx) => exitJailBeforeRoll(state, ctx, 'card')
+  },
+
+  [ACTIONS.BUY_ASSET]: {
+    who: 'current',
+    run(state, action, ctx) {
+      requirePhase(state, 'ACTION')
+      const player = currentPlayer(state)
+      const tile = assetFromAction(action)
+      if (player.pos !== tile.id) throw new GameRuleError('NOT_LANDED_ON_ASSET')
+      if (ownerOf(state, tile.id)) throw new GameRuleError('ASSET_OWNED')
+      if (player.cash < tile.price) throw new GameRuleError('INSUFFICIENT_CASH')
+      player.cash -= tile.price
+      state.owners[tile.id] = player.id
+      ctx.events.push({
+        type: 'ASSET_BOUGHT',
+        playerId: player.id,
+        tileId: tile.id,
+        price: tile.price
+      })
+    }
+  },
+
+  [ACTIONS.SELL_ASSET]: {
+    who: 'current',
+    run(state, action, ctx) {
+      requirePhase(state, 'ACTION', 'DEBT')
+      const player = currentPlayer(state)
+      const tile = assetFromAction(action)
+      if (ownerOf(state, tile.id) !== player.id) {
+        throw new GameRuleError('NOT_OWNER')
+      }
+      const amount = Math.floor(tile.price / 2)
+      delete state.owners[tile.id]
+      player.cash += amount
+      ctx.events.push({
+        type: 'ASSET_SOLD',
+        playerId: player.id,
+        tileId: tile.id,
+        amount
+      })
+      settleDebt(state, ctx) // no-op unless the player is in debt
+    }
+  },
+
+  [ACTIONS.DECLARE_BANKRUPTCY]: {
+    who: 'current',
+    run(state, _action, ctx) {
+      requirePhase(state, 'DEBT')
+      const { playerId, creditorId } = state.debt
+      const player = state.players[playerId]
+      // creditor inherits cash and assets; with no creditor assets go back to the bank
+      for (const tileId of tilesOwnedBy(state, playerId)) {
+        if (creditorId) state.owners[tileId] = creditorId
+        else delete state.owners[tileId]
+      }
+      if (creditorId) state.players[creditorId].cash += player.cash
+      player.cash = 0
+      player.jail = null
+      player.bankrupt = true
+      state.debt = null
+      ctx.events.push({ type: 'BANKRUPT', playerId, creditorId })
+      if (checkGameOver(state, ctx)) return
+      advanceTurn(state)
+      ctx.events.push({
+        type: 'TURN_ENDED',
+        playerId,
+        nextPlayerId: currentPlayerId(state)
+      })
+    }
+  },
+
+  [ACTIONS.END_TURN]: {
+    who: 'current',
+    run(state, _action, ctx) {
+      requirePhase(state, 'ACTION')
+      const playerId = currentPlayerId(state)
+      if (state.extraRoll) {
+        // rolled doubles: same player rolls again
+        state.extraRoll = false
+        state.phase = 'ROLL'
+        ctx.events.push({ type: 'EXTRA_ROLL', playerId })
+        return
+      }
+      advanceTurn(state)
+      ctx.events.push({
+        type: 'TURN_ENDED',
+        playerId,
+        nextPlayerId: currentPlayerId(state)
+      })
+    }
+  }
+}
