@@ -3,6 +3,12 @@ import { AppError } from '../../common/errors.js';
 import * as rooms from '../rooms/rooms.service.js';
 import * as repo from './game.repository.js';
 import { createGame, applyAction, GameRuleError } from './engine/index.js';
+import { toPublicState } from './game.serializer.js';
+
+export async function getPublicState(roomId, viewerId) {
+  const state = await repo.load(roomId);
+  return state ? toPublicState(state, viewerId) : null;
+}
 
 export async function dispatch(roomId, userId, action) {
   // TODO: serialize actions per room (Redis lock / queue) to avoid load-modify-save races.

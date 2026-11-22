@@ -9,5 +9,15 @@ export function getSocket() {
 
 // emit with ack -> Promise
 export const emit = (event, payload) =>
-  new Promise((resolve, reject) =>
-    getSocket().emit(event, payload, (r) => (r?.ok ? resolve(r.result) : reject(new Error(r?.code)))));
+  new Promise((resolve, reject) => {
+    getSocket().timeout(10000).emit(event, payload, (timeoutError, response) => {
+      if (timeoutError) {
+        reject(Object.assign(new Error('NETWORK_ERROR', { cause: timeoutError }), { code: 'NETWORK_ERROR' }));
+      } else if (response?.ok) {
+        resolve(response.result);
+      } else {
+        const code = response?.code ?? 'INTERNAL';
+        reject(Object.assign(new Error(code), { code }));
+      }
+    });
+  });

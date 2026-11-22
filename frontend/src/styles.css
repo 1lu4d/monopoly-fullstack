@@ -1,0 +1,213 @@
+:root {
+  font-family: 'Segoe UI', sans-serif;
+  color: #15251f;
+  background: #f4f6f1;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  --ink: #15251f;
+  --muted: #728078;
+  --green: #16734c;
+  --deep-green: #103c2e;
+  --line: #e5ebe5;
+  --card: #fff;
+  --property-0: #9b5a8a;
+  --property-1: #8ac7dc;
+  --property-2: #e77986;
+  --property-3: #f0a85d;
+  --property-4: #e44742;
+  --property-5: #ead35a;
+  --property-6: #4ba978;
+  --property-7: #3a83bf;
+  --property-neutral: #8aa393;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; min-height: 100vh; }
+button, input { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .52; }
+a { color: inherit; text-decoration: none; }
+.muted { color: var(--muted); line-height: 1.6; }
+.eyebrow { color: var(--green); font-size: .7rem; font-weight: 700; letter-spacing: .14em; }
+.small-copy { font-size: .83rem; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+.primary-button, .secondary-button, .danger-button {
+  min-height: 46px; border: 0; border-radius: 11px; padding: 0 18px; font-weight: 700; transition: transform .15s ease, background .15s ease;
+}
+.primary-button { color: #fff; background: var(--green); box-shadow: 0 8px 18px #16734c20; }
+.primary-button:hover:not(:disabled) { background: #105c3c; transform: translateY(-1px); }
+.secondary-button { color: var(--ink); background: #edf2ed; }
+.secondary-button:hover:not(:disabled) { background: #e1eae2; }
+.danger-button { color: #fff; background: #b54545; }
+.text-button { border: 0; background: transparent; color: var(--muted); font-weight: 600; }
+.text-link { color: var(--green); font-weight: 700; }
+.full-width { width: 100%; margin-top: 18px; }
+.error-banner { margin: 14px 0 0; border-radius: 10px; background: #fff0ef; color: #a43631; padding: 12px 14px; font-size: .9rem; }
+
+.auth-page { display: grid; grid-template-columns: minmax(360px, 1fr) minmax(340px, .9fr); min-height: 100vh; padding: clamp(24px, 7vw, 100px); gap: clamp(36px, 8vw, 130px); align-items: center; background: radial-gradient(circle at 5% 5%, #e7f1e9, transparent 36%), #f8faf7; }
+.auth-card { max-width: 470px; width: 100%; margin: auto; }
+.brand-mark { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: var(--green); color: white; font: 800 1.8rem 'Segoe UI', sans-serif; transform: rotate(-7deg); }
+.auth-card h1, .lobby-hero h1, .room-lobby h1, .game-heading h1, .waiting-card h1 { font: 800 clamp(2rem, 4vw, 3.2rem)/1.08 'Segoe UI', sans-serif; letter-spacing: -.05em; margin: 14px 0; }
+.auth-card > .muted { margin: 0 0 25px; }
+.segmented-control { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 5px; margin: 28px 0 24px; border-radius: 12px; background: #edf1ec; }
+.segmented-control button { border: 0; border-radius: 9px; padding: 10px 4px; background: transparent; color: var(--muted); font-size: .84rem; font-weight: 700; }
+.segmented-control button.selected { background: white; color: var(--ink); box-shadow: 0 2px 8px #1e3b2b12; }
+.auth-card form { display: flex; flex-direction: column; }
+.auth-card label { margin: 13px 0 7px; font-size: .83rem; font-weight: 700; }
+.field-hint { margin: 5px 0 0; color: var(--muted); font-size: .76rem; }
+.auth-card input, .join-form input { width: 100%; height: 48px; border: 1px solid #dce5dd; border-radius: 10px; padding: 0 14px; color: var(--ink); background: white; outline: none; }
+.auth-card input:focus, .join-form input:focus { border-color: #5fa982; box-shadow: 0 0 0 3px #5fa98220; }
+.auth-art { min-height: 500px; display: grid; place-items: center; position: relative; overflow: hidden; border-radius: 30px; background: linear-gradient(145deg, #194d3a, #09291f); }
+.auth-art::before, .auth-art::after { content: ''; position: absolute; border: 1px solid #ffffff20; border-radius: 50%; width: 540px; height: 540px; }
+.auth-art::after { width: 410px; height: 410px; }
+.art-card { position: relative; z-index: 1; width: min(70%, 360px); min-height: 300px; padding: 30px; border: 1px solid #ffffff35; border-radius: 20px; background: linear-gradient(145deg, #ffffff20, #ffffff0b); color: white; box-shadow: 0 24px 60px #061b1670; backdrop-filter: blur(12px); transform: rotate(-5deg); }
+.art-card > span { font-size: .65rem; letter-spacing: .18em; color: #b6d8c4; }
+.art-card strong { display: block; margin-top: 18px; font: 800 2rem/1.1 'Segoe UI', sans-serif; }
+.art-board { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin-top: 25px; }
+.art-board i { height: 33px; border-radius: 5px; background: #f4d772; }
+.art-board i:nth-child(2), .art-board i:nth-child(5) { background: #7dc5a0; }
+.art-board i:nth-child(3) { background: #f08a82; }
+.art-board i:nth-child(4) { background: #83b9d2; }
+.art-board i:nth-child(6) { background: #d8a1c5; }
+.floating-token { position: absolute; z-index: 2; display: grid; place-items: center; color: #f3d46e; font-size: 2.6rem; }
+.token-one { top: 14%; right: 14%; transform: rotate(12deg); }
+.token-two { bottom: 15%; left: 13%; color: #f4fbf6; }
+
+.lobby-page, .room-page, .game-page { min-height: 100vh; }
+.topbar { display: flex; align-items: center; justify-content: space-between; min-height: 76px; padding: 0 clamp(20px, 5vw, 76px); border-bottom: 1px solid var(--line); background: #ffffffd9; }
+.wordmark { display: inline-flex; align-items: center; gap: 10px; font: 800 .92rem 'Segoe UI', sans-serif; letter-spacing: .1em; }
+.wordmark > span { display: grid; place-items: center; width: 33px; height: 33px; border-radius: 10px; color: #fff; background: var(--green); font-size: 1.2rem; letter-spacing: 0; }
+.account-chip, .game-top-meta { display: flex; align-items: center; gap: 13px; color: var(--muted); font-size: .88rem; }
+.avatar, .player-avatar { display: grid; place-items: center; flex: 0 0 auto; width: 36px; height: 36px; border-radius: 12px; background: #e0eee4; color: #155b3b; font-weight: 800; }
+.lobby-hero { max-width: 1000px; margin: 70px auto 45px; padding: 0 28px; text-align: center; }
+.lobby-hero h1 { font-size: clamp(3rem, 7vw, 5.6rem); }
+.lobby-hero h1 span { color: var(--green); }
+.lobby-hero .muted { margin: 18px auto; max-width: 500px; }
+.lobby-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; max-width: 900px; margin: auto; padding: 0 24px; }
+.action-card { min-height: 270px; padding: 28px; border: 1px solid var(--line); border-radius: 18px; background: white; box-shadow: 0 12px 32px #193c2b08; }
+.action-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; margin-bottom: 22px; background: #eaf4ec; color: var(--green); font-size: 1.4rem; }
+.action-card .eyebrow { margin: 0; }
+.action-card h2 { margin: 8px 0; font: 800 1.4rem Manrope, sans-serif; }
+.action-card .muted { min-height: 44px; margin: 7px 0 18px; font-size: .9rem; }
+.create-card .primary-button { display: flex; justify-content: space-between; align-items: center; width: 100%; }
+.join-form { display: flex; gap: 9px; }
+.join-form input { min-width: 0; }
+.lobby-error { max-width: 850px; margin: 20px auto; }
+.lobby-footer { display: flex; justify-content: space-between; max-width: 850px; margin: 54px auto 24px; padding: 20px 24px; border-top: 1px solid var(--line); color: var(--muted); font-size: .79rem; }
+
+.room-page { background: radial-gradient(circle at top, #e9f3eb, transparent 45%), #f5f8f4; }
+.room-code { color: var(--muted); font-size: .68rem; font-weight: 700; letter-spacing: .12em; }
+.room-code strong { margin-left: 7px; color: var(--ink); font-size: .85rem; letter-spacing: .08em; }
+.room-lobby { width: min(560px, calc(100% - 32px)); margin: 52px auto; padding: 38px; border: 1px solid var(--line); border-radius: 22px; background: white; box-shadow: 0 18px 50px #193c2b0b; text-align: center; }
+.room-lobby h1 { font-size: 2.5rem; }
+.invite-code { display: inline-block; margin: 18px 0; padding: 12px 20px; border: 1px dashed #91b7a0; border-radius: 11px; background: #f2f8f3; color: var(--deep-green); font: 800 1.3rem 'Segoe UI', sans-serif; letter-spacing: .14em; }
+.player-roster { display: grid; gap: 8px; margin: 18px 0 24px; text-align: left; }
+.roster-player { display: flex; align-items: center; gap: 12px; min-height: 57px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 12px; font-weight: 700; }
+.roster-player small { display: inline-block; margin-left: 8px; color: var(--green); font-size: .6rem; letter-spacing: .1em; }
+.roster-player .player-avatar { color: white; }
+.roster-player .you-badge { margin-left: auto; color: var(--green); font-size: .68rem; letter-spacing: .08em; }
+.empty-slot { color: #aab4ac; border-style: dashed; font-size: .87rem; font-weight: 500; }
+.empty-slot .player-avatar { background: #f2f5f2; color: #aab4ac; }
+.start-button { width: 100%; }
+.hint { color: var(--muted); font-size: .8rem; }
+
+.waiting-page { display: grid; place-items: center; min-height: 100vh; padding: 20px; }
+.waiting-card { display: flex; flex-direction: column; align-items: center; max-width: 440px; text-align: center; }
+.waiting-card h1 { font-size: 2rem; }
+.waiting-card .text-link { margin-top: 20px; }
+.connection-dot, .connection-label i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #d5a744; }
+.connection-dot { width: 12px; height: 12px; margin-bottom: 18px; }
+.connection-dot.connected, .connection-label.connected i { background: #38a26b; box-shadow: 0 0 0 4px #38a26b20; }
+.connection-dot.disconnected, .connection-label.disconnected i { background: #d56a61; }
+
+.game-page { background: #f3f6f2; }
+.game-topbar { position: sticky; top: 0; z-index: 5; }
+.game-top-meta { gap: 20px; }
+.connection-label { display: inline-flex; align-items: center; gap: 8px; font-size: .78rem; }
+.game-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(290px, 350px); gap: 24px; max-width: 1440px; margin: auto; padding: 30px clamp(16px, 3vw, 40px); align-items: start; }
+.board-column { min-width: 0; }
+.game-heading { display: flex; align-items: center; justify-content: space-between; margin: 0 0 18px; }
+.game-heading .eyebrow { margin: 0; }
+.game-heading h1 { margin: 6px 0; font-size: clamp(1.6rem, 3vw, 2.3rem); }
+.dice-pair { display: flex; gap: 7px; }
+.dice-pair span { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid var(--line); border-radius: 11px; background: white; box-shadow: 0 5px 10px #10251c12; font: 800 1.3rem 'Segoe UI', sans-serif; }
+.board { position: relative; display: grid; grid-template-columns: repeat(11, minmax(44px, 1fr)); grid-template-rows: repeat(11, minmax(60px, 1fr)); min-width: 660px; aspect-ratio: 1.12; overflow: hidden; border: 8px solid #d9e8d9; border-radius: 12px; background: #e6f0e5; box-shadow: 0 12px 30px #1c3c2912; }
+.board-center { z-index: 1; display: flex; grid-row: 2 / 11; grid-column: 2 / 11; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px; text-align: center; color: var(--deep-green); }
+.board-center > strong { color: var(--green); font: 800 clamp(1.6rem, 4vw, 3.5rem) 'Segoe UI', sans-serif; letter-spacing: .08em; transform: rotate(-9deg); }
+.board-center > span:last-of-type { color: #73877a; font-size: .78rem; }
+.board-kicker { font-size: .56rem; font-weight: 700; letter-spacing: .13em; }
+.board-center-players { display: flex; gap: 8px; margin-top: 9px; }
+.board-center-players span, .tile-tokens span { display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid white; border-radius: 50%; color: white; font-size: .65rem; font-weight: 800; box-shadow: 0 2px 5px #0002; }
+.board-tile { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; overflow: hidden; border: 1px solid #cbd9cd; padding: 5px 3px; background: #fffefa; text-align: center; }
+.asset-tile { background: #fff; }
+.special-tile { color: #53685b; background: #f4f8f1; }
+.board-tile strong { display: -webkit-box; max-width: 100%; overflow: hidden; color: #23362a; font-size: clamp(.46rem, .8vw, .67rem); line-height: 1.15; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.board-tile small { color: var(--muted); font-size: .58rem; }
+.tile-number { position: absolute; top: 2px; left: 4px; color: #9ba89d; font-size: .52rem; }
+.tile-band { position: absolute; top: 0; left: 0; right: 0; height: 8px; }
+.property-color-0 { background: var(--property-0); }.property-color-1 { background: var(--property-1); }.property-color-2 { background: var(--property-2); }.property-color-3 { background: var(--property-3); }.property-color-4 { background: var(--property-4); }.property-color-5 { background: var(--property-5); }.property-color-6 { background: var(--property-6); }.property-color-7 { background: var(--property-7); }
+.tile-tokens { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; margin-top: 2px; }
+.tile-tokens span { width: 18px; height: 18px; font-size: .55rem; }
+.turn-banner { display: flex; align-items: center; gap: 9px; min-height: 46px; margin-top: 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 11px; background: white; color: #53665a; font-size: .86rem; }
+.turn-indicator { width: 10px; height: 10px; border-radius: 50%; }
+.turn-banner strong { margin-left: auto; color: var(--green); font-size: .78rem; }
+.game-sidebar { display: grid; gap: 14px; }
+.sidebar-card { padding: 17px; border: 1px solid var(--line); border-radius: 15px; background: white; box-shadow: 0 8px 22px #193c2b05; }
+.sidebar-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.sidebar-title h2 { margin: 0; font: 800 .97rem 'Segoe UI', sans-serif; }
+.sidebar-title > span { color: var(--muted); font-size: .75rem; }
+.game-player { display: flex; align-items: center; gap: 10px; padding: 9px 6px; border-top: 1px solid #f0f3f0; }
+.game-player.active { margin: 0 -6px; padding-right: 12px; padding-left: 12px; border-radius: 10px; background: #f1f8f2; }
+.game-player .player-avatar { color: white; }
+.player-info { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 3px; }
+.player-info strong { overflow: hidden; font-size: .78rem; text-overflow: ellipsis; white-space: nowrap; }
+.player-info span { color: var(--muted); font-size: .7rem; }
+.cash-value { color: var(--green); font-size: .8rem; }
+.bankrupt { opacity: .5; }
+.phase-chip { padding: 5px 8px; border-radius: 20px; background: #eef5ef; color: var(--green) !important; font-size: .63rem !important; font-weight: 700; }
+.button-stack { display: grid; gap: 9px; }
+.button-stack > .primary-button, .button-stack > .secondary-button { width: 100%; }
+.jail-actions { margin-bottom: 12px; padding: 11px; border-radius: 10px; background: #fbf7ed; }
+.jail-actions p { margin: 0 0 4px; color: #786b4e; font-size: .76rem; line-height: 1.5; }
+.landed-card { display: grid; gap: 7px; padding: 12px; border: 1px solid #dce9dd; border-radius: 11px; background: #f5faf5; }
+.landed-card .eyebrow { margin: 0; font-size: .58rem; }
+.landed-card > strong { font: 700 .91rem 'Segoe UI', sans-serif; }
+.landed-card > span:not(.eyebrow) { color: var(--muted); font-size: .76rem; }
+.landed-card .secondary-button { width: 100%; }
+.debt-notice { display: grid; gap: 7px; padding: 12px; border-radius: 11px; background: #fff5ef; color: #8a4a29; font-size: .78rem; }
+.debt-notice .danger-button { width: 100%; }
+.asset-list, .event-card ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.asset-list li { display: flex; align-items: center; justify-content: space-between; gap: 9px; font-size: .73rem; }
+.asset-list li > span { display: flex; align-items: center; min-width: 0; gap: 7px; }
+.asset-list li > span i { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+.asset-list li > button { flex: 0 0 auto; border: 0; padding: 6px 8px; border-radius: 7px; background: #edf3ed; color: var(--green); font-size: .64rem; font-weight: 700; }
+.event-card li { border-top: 1px solid #f0f3f0; padding: 7px 0; color: #596b60; font-size: .73rem; text-transform: capitalize; }
+.game-sidebar > .error-banner { margin: 0; }
+
+@media (max-width: 900px) {
+  .auth-page { grid-template-columns: 1fr; }
+  .auth-art { display: none; }
+  .game-layout { grid-template-columns: 1fr; }
+  .game-sidebar { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .event-card { grid-column: 1 / -1; }
+}
+@media (max-width: 600px) {
+  .topbar { min-height: 64px; padding: 0 16px; }
+  .account-chip { gap: 8px; font-size: .78rem; }
+  .account-chip .avatar { width: 30px; height: 30px; }
+  .lobby-hero { margin: 48px auto 30px; }
+  .lobby-actions { grid-template-columns: 1fr; padding: 0 16px; }
+  .action-card { min-height: 0; padding: 22px; }
+  .lobby-footer { flex-direction: column; gap: 8px; margin-top: 30px; }
+  .room-lobby { margin: 24px auto; padding: 24px 18px; }
+  .game-top-meta { gap: 10px; }
+  .game-top-meta .room-code { font-size: .56rem; }
+  .connection-label { font-size: 0; }
+  .game-layout { padding: 18px 12px; }
+  .board { grid-template-columns: repeat(11, minmax(40px, 1fr)); grid-template-rows: repeat(11, minmax(55px, 1fr)); min-width: 540px; }
+  .board-column { overflow-x: auto; padding-bottom: 7px; }
+  .game-sidebar { grid-template-columns: 1fr; }
+  .event-card { grid-column: auto; }
+  .turn-banner { font-size: .75rem; }
+}

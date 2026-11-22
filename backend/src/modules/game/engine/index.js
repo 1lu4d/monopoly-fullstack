@@ -16,13 +16,21 @@ export function createGame(players) {
     players: Object.fromEntries(
       players.map((p) => [
         p.id,
-        { ...p, pos: 0, cash: START_CASH, jail: null, jailCards: 0, bankrupt: false }
+        {
+          ...p,
+          pos: 0,
+          cash: START_CASH,
+          jail: null,
+          jailCards: 0,
+          bankrupt: false
+        }
       ])
     ),
     owners: {}, // tileId -> playerId
     dice: null,
     doubles: 0, // doubles rolled in the current turn
     extraRoll: false, // current player must roll again after END_TURN
+    hasBought: false, // asset has been bought after current roll
     debt: null, // { playerId, amount, creditorId }
     winnerId: null,
     secret: { chanceDeck: [] } // server-only; never exposed (see game.serializer.js)

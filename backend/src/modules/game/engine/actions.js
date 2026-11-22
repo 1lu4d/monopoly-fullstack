@@ -45,6 +45,7 @@ export const actions = {
       state.dice = dice
       state.phase = 'ACTION'
       state.extraRoll = false
+      state.hasBought = false
       ctx.events.push({ type: 'DICE_ROLLED', playerId: player.id, dice })
 
       if (player.jail) return rollInJail(state, ctx, player, isDouble)
@@ -73,10 +74,12 @@ export const actions = {
       const player = currentPlayer(state)
       const tile = assetFromAction(action)
       if (player.pos !== tile.id) throw new GameRuleError('NOT_LANDED_ON_ASSET')
+      if (state.hasBought) throw new GameRuleError('ALREADY_BOUGHT')
       if (ownerOf(state, tile.id)) throw new GameRuleError('ASSET_OWNED')
       if (player.cash < tile.price) throw new GameRuleError('INSUFFICIENT_CASH')
       player.cash -= tile.price
       state.owners[tile.id] = player.id
+      state.hasBought = true
       ctx.events.push({
         type: 'ASSET_BOUGHT',
         playerId: player.id,

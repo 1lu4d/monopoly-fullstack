@@ -9,6 +9,7 @@ export function toPublicState(state, viewerId) {
     currentPlayerId: state.order[state.turn],
     dice: state.dice,
     extraRoll: state.extraRoll,
+    hasBought: !!state.hasBought,
     winnerId: state.winnerId,
     debt: state.debt
       ? {
