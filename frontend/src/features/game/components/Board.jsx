@@ -1,3 +1,5 @@
+import { BuildingMarks } from './BuildingMarks.jsx';
+
 const specialTiles = {
   0: 'Старт',
   2: 'Казна',
@@ -44,6 +46,7 @@ export function Board({ players, assets }) {
         return (
           <div className={`board-tile ${asset ? 'asset-tile' : 'special-tile'} tile-${id}`} style={positionFor(id)} key={id} title={`${id}: ${label}`}>
             {asset && <i className={`tile-band property-color-${asset.color ?? 'neutral'}`} />}
+            {asset?.buildings > 0 && <BuildingMarks level={asset.buildings} />}
             <span className="tile-number">{id}</span>
             <strong>{label}</strong>
             {asset && <small>${asset.price}</small>}

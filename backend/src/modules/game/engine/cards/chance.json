@@ -1,0 +1,18 @@
+[
+  { "id": "chance.advance_to_go", "effect": { "type": "moveTo", "tile": 0 } },
+  { "id": "chance.advance_illinois", "effect": { "type": "moveTo", "tile": 24 } },
+  { "id": "chance.advance_st_charles", "effect": { "type": "moveTo", "tile": 11 } },
+  { "id": "chance.nearest_utility", "effect": { "type": "moveToNearest", "tileType": "company" } },
+  { "id": "chance.nearest_railroad_1", "effect": { "type": "moveToNearest", "tileType": "plane" } },
+  { "id": "chance.nearest_railroad_2", "effect": { "type": "moveToNearest", "tileType": "plane" } },
+  { "id": "chance.dividend", "effect": { "type": "gain", "amount": 50 } },
+  { "id": "chance.jail_free", "effect": { "type": "getJailCard" } },
+  { "id": "chance.go_back_3", "effect": { "type": "moveBack", "steps": 3 } },
+  { "id": "chance.go_to_jail", "effect": { "type": "goToJail" } },
+  { "id": "chance.repairs", "effect": { "type": "repairs", "house": 25, "hotel": 100 } },
+  { "id": "chance.speeding_fine", "effect": { "type": "pay", "amount": 15 } },
+  { "id": "chance.trip_reading", "effect": { "type": "moveTo", "tile": 5 } },
+  { "id": "chance.advance_boardwalk", "effect": { "type": "moveTo", "tile": 39 } },
+  { "id": "chance.chairman", "effect": { "type": "payEachPlayer", "amount": 50 } },
+  { "id": "chance.loan_matures", "effect": { "type": "gain", "amount": 150 } }
+]

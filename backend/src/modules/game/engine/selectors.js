@@ -17,5 +17,19 @@ export const ownsFullSet = (state, playerId, color) =>
   BOARD.filter((t) => t.type === 'property' && t.color === color).every(
     (t) => ownerOf(state, t.id) === playerId
   )
-//export const countHouses = (state, playedId, type) =>
-//  tilesOwnedBy(state, playerId)
+
+// state.buildings: tileId -> level. 1-4 = houses, 5 = hotel; a missing key means no buildings.
+export const HOTEL_LEVEL = 5
+export const buildingLevel = (state, tileId) => state.buildings?.[tileId] ?? 0
+export const colorSet = (color) =>
+  BOARD.filter((t) => t.type === 'property' && t.color === color)
+export function countBuildings(state, playerId) {
+  let houses = 0
+  let hotels = 0
+  for (const tileId of tilesOwnedBy(state, playerId)) {
+    const level = buildingLevel(state, tileId)
+    if (level === HOTEL_LEVEL) hotels += 1
+    else houses += level
+  }
+  return { houses, hotels }
+}

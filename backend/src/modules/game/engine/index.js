@@ -5,10 +5,13 @@ import { GameRuleError } from './errors.js'
 import { actions } from './actions.js'
 import { START_CASH } from './rules.js'
 import { currentPlayerId } from './selectors.js'
+import { createDecks } from './cards/deck.js'
+import { createRules } from './settings.js'
 
 export { GameRuleError }
 
-export function createGame(players) {
+// rules: the host's room settings (see shared/src/rules.js); missing keys use the defaults
+export function createGame(players, rng = Math.random, rules = {}) {
   return {
     phase: 'ROLL', // ROLL -> ACTION -> ROLL ... | DEBT | GAME_OVER
     turn: 0,
@@ -16,24 +19,19 @@ export function createGame(players) {
     players: Object.fromEntries(
       players.map((p) => [
         p.id,
-        {
-          ...p,
-          pos: 0,
-          cash: START_CASH,
-          jail: null,
-          jailCards: 0,
-          bankrupt: false
-        }
+        { ...p, pos: 0, cash: START_CASH, jail: null, jailCards: 0, bankrupt: false }
       ])
     ),
     owners: {}, // tileId -> playerId
+    buildings: {}, // tileId -> level (1-4 houses, 5 hotel)
+    rules: createRules(rules),
     dice: null,
     doubles: 0, // doubles rolled in the current turn
     extraRoll: false, // current player must roll again after END_TURN
-    hasBought: false, // asset has been bought after current roll
+    hasBought: false, // an asset was already bought after the current roll
     debt: null, // { playerId, amount, creditorId }
     winnerId: null,
-    secret: { chanceDeck: [] } // server-only; never exposed (see game.serializer.js)
+    secret: { decks: createDecks(rng) } // server-only (card order); never exposed (see game.serializer.js)
   }
 }
 

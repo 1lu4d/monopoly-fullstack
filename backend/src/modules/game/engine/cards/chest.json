@@ -1,0 +1,18 @@
+[
+  { "id": "chest.advance_to_go", "effect": { "type": "moveTo", "tile": 0 } },
+  { "id": "chest.bank_error", "effect": { "type": "gain", "amount": 200 } },
+  { "id": "chest.doctor_fee", "effect": { "type": "pay", "amount": 50 } },
+  { "id": "chest.stock_sale", "effect": { "type": "gain", "amount": 50 } },
+  { "id": "chest.jail_free", "effect": { "type": "getJailCard" } },
+  { "id": "chest.go_to_jail", "effect": { "type": "goToJail" } },
+  { "id": "chest.holiday_fund", "effect": { "type": "gain", "amount": 100 } },
+  { "id": "chest.tax_refund", "effect": { "type": "gain", "amount": 20 } },
+  { "id": "chest.birthday", "effect": { "type": "collectFromEachPlayer", "amount": 10 } },
+  { "id": "chest.life_insurance", "effect": { "type": "gain", "amount": 100 } },
+  { "id": "chest.hospital_fees", "effect": { "type": "pay", "amount": 100 } },
+  { "id": "chest.school_fees", "effect": { "type": "pay", "amount": 50 } },
+  { "id": "chest.consultancy", "effect": { "type": "gain", "amount": 25 } },
+  { "id": "chest.street_repairs", "effect": { "type": "repairs", "house": 40, "hotel": 115 } },
+  { "id": "chest.beauty_contest", "effect": { "type": "gain", "amount": 10 } },
+  { "id": "chest.inheritance", "effect": { "type": "gain", "amount": 100 } }
+]

@@ -1,7 +1,9 @@
 import { ACTIONS } from '@monopoly/shared'
 import { BOARD, isPurchasableAsset } from './board.js'
 import { GameRuleError } from './errors.js'
+import { assertCanBuild, assertCanSellBuilding, hasBuildingsInSet, sellPrice } from './buildings.js'
 import {
+  buildingLevel,
   currentPlayer,
   currentPlayerId,
   ownerOf,
@@ -45,7 +47,7 @@ export const actions = {
       state.dice = dice
       state.phase = 'ACTION'
       state.extraRoll = false
-      state.hasBought = false
+      state.hasBought = false // a new roll is a new landing -> one purchase allowed again
       ctx.events.push({ type: 'DICE_ROLLED', playerId: player.id, dice })
 
       if (player.jail) return rollInJail(state, ctx, player, isDouble)
@@ -98,6 +100,8 @@ export const actions = {
       if (ownerOf(state, tile.id) !== player.id) {
         throw new GameRuleError('NOT_OWNER')
       }
+      // all houses / hotels of the colour set must be sold first
+      if (hasBuildingsInSet(state, tile)) throw new GameRuleError('HAS_BUILDINGS')
       const amount = Math.floor(tile.price / 2)
       delete state.owners[tile.id]
       player.cash += amount
@@ -105,6 +109,49 @@ export const actions = {
         type: 'ASSET_SOLD',
         playerId: player.id,
         tileId: tile.id,
+        amount
+      })
+      settleDebt(state, ctx) // no-op unless the player is in debt
+    }
+  },
+
+  [ACTIONS.BUILD]: {
+    who: 'current',
+    run(state, action, ctx) {
+      requirePhase(state, 'ROLL', 'ACTION')
+      const player = currentPlayer(state)
+      const tile = assetFromAction(action)
+      assertCanBuild(state, player.id, tile.id)
+      player.cash -= tile.housecost
+      state.buildings ??= {}
+      state.buildings[tile.id] = buildingLevel(state, tile.id) + 1
+      ctx.events.push({
+        type: 'BUILDING_BUILT',
+        playerId: player.id,
+        tileId: tile.id,
+        level: state.buildings[tile.id],
+        cost: tile.housecost
+      })
+    }
+  },
+
+  [ACTIONS.SELL_BUILDING]: {
+    who: 'current',
+    run(state, action, ctx) {
+      requirePhase(state, 'ROLL', 'ACTION', 'DEBT')
+      const player = currentPlayer(state)
+      const tile = assetFromAction(action)
+      assertCanSellBuilding(state, player.id, tile.id)
+      const level = buildingLevel(state, tile.id) - 1
+      if (level === 0) delete state.buildings[tile.id]
+      else state.buildings[tile.id] = level
+      const amount = sellPrice(tile)
+      player.cash += amount
+      ctx.events.push({
+        type: 'BUILDING_SOLD',
+        playerId: player.id,
+        tileId: tile.id,
+        level,
         amount
       })
       settleDebt(state, ctx) // no-op unless the player is in debt
@@ -119,6 +166,7 @@ export const actions = {
       const player = state.players[playerId]
       // creditor inherits cash and assets; with no creditor assets go back to the bank
       for (const tileId of tilesOwnedBy(state, playerId)) {
+        if (state.buildings) delete state.buildings[tileId] // buildings go back to the bank
         if (creditorId) state.owners[tileId] = creditorId
         else delete state.owners[tileId]
       }
