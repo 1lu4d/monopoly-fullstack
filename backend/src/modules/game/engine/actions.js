@@ -1,6 +1,8 @@
 import { ACTIONS } from '@monopoly/shared'
 import { BOARD, isPurchasableAsset } from './board.js'
-import { GameRuleError } from './errors.js'
+import { GameRuleError, allowed } from './errors.js'
+import { assertCanStartAuction, passAuction, placeBid, startAuction } from './auction.js'
+import { acceptTrade, cancelTrade, counterTrade, createTrade, declineTrade } from './trades.js'
 import { assertCanBuild, assertCanSellBuilding, hasBuildingsInSet, sellPrice } from './buildings.js'
 import {
   buildingLevel,
@@ -35,7 +37,8 @@ function assetFromAction(action) {
 }
 
 // who: 'current' = only the player whose turn it is.
-// Use who: 'any' for out-of-turn actions later (auctions, trades).
+// who: 'any'     = any player of the game (auction bids; trades later) - the action itself
+//                  must check that this player may act right now.
 export const actions = {
   [ACTIONS.ROLL_DICE]: {
     who: 'current',
@@ -48,6 +51,7 @@ export const actions = {
       state.phase = 'ACTION'
       state.extraRoll = false
       state.hasBought = false // a new roll is a new landing -> one purchase allowed again
+      state.auctioned = false // ... and one auction
       ctx.events.push({ type: 'DICE_ROLLED', playerId: player.id, dice })
 
       if (player.jail) return rollInJail(state, ctx, player, isDouble)
@@ -77,6 +81,7 @@ export const actions = {
       const tile = assetFromAction(action)
       if (player.pos !== tile.id) throw new GameRuleError('NOT_LANDED_ON_ASSET')
       if (state.hasBought) throw new GameRuleError('ALREADY_BOUGHT')
+      if (state.auctioned) throw new GameRuleError('ALREADY_AUCTIONED')
       if (ownerOf(state, tile.id)) throw new GameRuleError('ASSET_OWNED')
       if (player.cash < tile.price) throw new GameRuleError('INSUFFICIENT_CASH')
       player.cash -= tile.price
@@ -94,7 +99,8 @@ export const actions = {
   [ACTIONS.SELL_ASSET]: {
     who: 'current',
     run(state, action, ctx) {
-      requirePhase(state, 'ACTION', 'DEBT')
+      // also in ROLL: e.g. a player in jail needs cash for the fine BEFORE rolling
+      requirePhase(state, 'ROLL', 'ACTION', 'DEBT')
       const player = currentPlayer(state)
       const tile = assetFromAction(action)
       if (ownerOf(state, tile.id) !== player.id) {
@@ -186,11 +192,76 @@ export const actions = {
     }
   },
 
+  [ACTIONS.START_AUCTION]: {
+    who: 'current',
+    run(state, _action, ctx) {
+      requirePhase(state, 'ACTION')
+      assertCanStartAuction(state, currentPlayerId(state))
+      startAuction(state, ctx)
+    }
+  },
+
+  [ACTIONS.AUCTION_BID]: {
+    who: 'any',
+    run(state, action, ctx) {
+      requirePhase(state, 'AUCTION')
+      placeBid(state, ctx, ctx.playerId, action.payload?.raise)
+    }
+  },
+
+  [ACTIONS.AUCTION_PASS]: {
+    who: 'any',
+    run(state, _action, ctx) {
+      requirePhase(state, 'AUCTION')
+      passAuction(state, ctx, ctx.playerId)
+    }
+  },
+
+  // Trades: any player, any time (no turn / phase rules) except during an auction.
+  [ACTIONS.TRADE_CREATE]: {
+    who: 'any',
+    run(state, action, ctx) {
+      createTrade(state, ctx, ctx.playerId, action.payload)
+    }
+  },
+
+  [ACTIONS.TRADE_ACCEPT]: {
+    who: 'any',
+    run(state, action, ctx) {
+      acceptTrade(state, ctx, ctx.playerId, action.payload?.tradeId)
+      settleDebt(state, ctx) // money from a trade may pay off a debt (no-op otherwise)
+    }
+  },
+
+  [ACTIONS.TRADE_DECLINE]: {
+    who: 'any',
+    run(state, action, ctx) {
+      declineTrade(state, ctx, ctx.playerId, action.payload?.tradeId)
+    }
+  },
+
+  [ACTIONS.TRADE_COUNTER]: {
+    who: 'any',
+    run(state, action, ctx) {
+      counterTrade(state, ctx, ctx.playerId, action.payload?.tradeId, action.payload)
+    }
+  },
+
+  [ACTIONS.TRADE_CANCEL]: {
+    who: 'any',
+    run(state, action, ctx) {
+      cancelTrade(state, ctx, ctx.playerId, action.payload?.tradeId)
+    }
+  },
+
   [ACTIONS.END_TURN]: {
     who: 'current',
     run(state, _action, ctx) {
       requirePhase(state, 'ACTION')
       const playerId = currentPlayerId(state)
+      // Leaving an unowned property you stand on without buying it = refusing it -> auction.
+      // (The turn is NOT ended; the player presses "end turn" again once the auction is over.)
+      if (allowed(assertCanStartAuction, state, playerId)) return startAuction(state, ctx)
       if (state.extraRoll) {
         // rolled doubles: same player rolls again
         state.extraRoll = false

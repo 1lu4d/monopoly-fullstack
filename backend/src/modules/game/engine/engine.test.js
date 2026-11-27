@@ -43,14 +43,15 @@ describe('movement and turns', () => {
     expect(roll(g, 'a', 1, 2).state.players.a.cash).toBe(1700)
   })
   it('lets the player roll again after doubles', () => {
-    const rolled = roll(createGame(players), 'a', 3, 3).state
+    // auctions off: ending the turn on an unowned tile would otherwise open one (see auction.test.js)
+    const rolled = roll(createGame(players, Math.random, { auction: 'off' }), 'a', 3, 3).state
     expect(rolled.extraRoll).toBe(true)
     const next = act(rolled, 'a', ACTIONS.END_TURN).state
     expect(next.order[next.turn]).toBe('a')
     expect(next.phase).toBe('ROLL')
   })
   it('passes the turn after a normal roll', () => {
-    const rolled = roll(createGame(players), 'a', 1, 2).state
+    const rolled = roll(createGame(players, Math.random, { auction: 'off' }), 'a', 1, 2).state
     const next = act(rolled, 'a', ACTIONS.END_TURN).state
     expect(next.order[next.turn]).toBe('b')
   })
@@ -73,6 +74,21 @@ describe('assets', () => {
     const sold = act(bought, 'a', ACTIONS.SELL_ASSET, asset(8)).state
     expect(sold.players.a.cash).toBe(1450)
     expect(sold.owners[8]).toBeUndefined()
+  })
+  it('allows only one purchase per roll (no buy -> sell -> buy loop)', () => {
+    const rolled = roll(createGame(players), 'a', 4, 4).state
+    const bought = act(rolled, 'a', ACTIONS.BUY_ASSET, asset(8)).state
+    expect(bought.hasBought).toBe(true)
+    const sold = act(bought, 'a', ACTIONS.SELL_ASSET, asset(8)).state
+    expect(() => act(sold, 'a', ACTIONS.BUY_ASSET, asset(8))).toThrow('ALREADY_BOUGHT')
+    expect(sold.owners[8]).toBeUndefined()
+  })
+  it('allows a new purchase after the next roll (doubles / next turn)', () => {
+    const rolled = roll(createGame(players), 'a', 4, 4).state // doubles -> extra roll
+    const bought = act(rolled, 'a', ACTIONS.BUY_ASSET, asset(8)).state
+    const again = act(bought, 'a', ACTIONS.END_TURN).state
+    const second = roll(again, 'a', 1, 2).state // lands on tile 11
+    expect(second.hasBought).toBe(false)
   })
   it.each([5, 12, 28])('buys railroad/company tile %i at its price', (tileId) => {
     const g = createGame(players)
@@ -272,5 +288,28 @@ describe('debt and bankruptcy', () => {
     expect(state.winnerId).toBe('b')
     expect(events).toContainEqual({ type: 'GAME_OVER', winnerId: 'b' })
     expect(() => act(state, 'b', ACTIONS.ROLL_DICE)).toThrow('GAME_OVER')
+  })
+})
+
+describe('selling to the bank before rolling', () => {
+  it('a player in jail can sell a property to raise the fine, then pay it', () => {
+    const g = createGame(players)
+    g.players.a.pos = 10
+    g.players.a.jail = { turns: 0 }
+    g.players.a.cash = 20
+    g.owners[5] = 'a' // sells for 100
+    expect(g.phase).toBe('ROLL')
+    expect(() => act(g, 'a', ACTIONS.PAY_JAIL_FINE)).toThrow('INSUFFICIENT_CASH')
+    const sold = act(g, 'a', ACTIONS.SELL_ASSET, asset(5)).state
+    expect(sold.players.a.cash).toBe(120)
+    const paid = act(sold, 'a', ACTIONS.PAY_JAIL_FINE).state
+    expect(paid.players.a.jail).toBeNull()
+    expect(paid.players.a.cash).toBe(70)
+  })
+  it('works before rolling for anyone, but still only on your own turn', () => {
+    const g = createGame(players)
+    g.owners[5] = 'a'
+    expect(() => act(g, 'a', ACTIONS.SELL_ASSET, asset(5))).not.toThrow()
+    expect(() => act(g, 'b', ACTIONS.SELL_ASSET, asset(5))).toThrow('NOT_YOUR_TURN')
   })
 })

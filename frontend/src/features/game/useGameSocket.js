@@ -1,8 +1,8 @@
-import { useEffect } from "react";
-import { C2S, S2C } from "@monopoly/shared";
-import { getSocket, emit } from "../../lib/socket.js";
-import { useGameStore } from "./gameStore.js";
-import { getUserMessage } from "../../lib/userMessage.js";
+import { useEffect } from 'react';
+import { C2S, S2C } from '@monopoly/shared';
+import { getSocket, emit } from '../../lib/socket.js';
+import { useGameStore } from './gameStore.js';
+import { getUserMessage } from '../../lib/userMessage.js';
 
 export function useGameSocket(roomId) {
   const setRoom = useGameStore((state) => state.setRoom);
@@ -17,41 +17,35 @@ export function useGameSocket(roomId) {
     const socket = getSocket();
     setRoom(null);
     setGame(null);
-    setError("");
-    setConnection("connecting");
+    setError('');
+    setConnection('connecting');
     const join = async () => {
-      setConnection("connected");
+      setConnection('connected');
       try {
-        const room = await emit(C2S.ROOM_JOIN, { roomId });
-        if (room) setRoom(room);
+        setRoom(await emit(C2S.ROOM_JOIN, { roomId }));
       } catch (error) {
         setError(getUserMessage(error));
       }
     };
-    const onDisconnect = () => setConnection("disconnected");
+    const onDisconnect = () => setConnection('disconnected');
     const onConnectError = (error) => {
-      setConnection("disconnected");
-      setError(
-        getUserMessage({
-          code:
-            error.message === "UNAUTHORIZED" ? "UNAUTHORIZED" : "NETWORK_ERROR",
-        }),
-      );
+      setConnection('disconnected');
+      setError(getUserMessage({ code: error.message === 'UNAUTHORIZED' ? 'UNAUTHORIZED' : 'NETWORK_ERROR' }));
     };
-    socket.on("connect", join);
+    socket.on('connect', join);
     socket.on(S2C.ROOM_STATE, setRoom);
     socket.on(S2C.GAME_STATE, setGame);
     socket.on(S2C.GAME_EVENTS, addEvents);
-    socket.on("disconnect", onDisconnect);
-    socket.on("connect_error", onConnectError);
+    socket.on('disconnect', onDisconnect);
+    socket.on('connect_error', onConnectError);
     socket.connect();
     return () => {
-      socket.off("connect", join);
+      socket.off('connect', join);
       socket.off(S2C.ROOM_STATE, setRoom);
       socket.off(S2C.GAME_STATE, setGame);
       socket.off(S2C.GAME_EVENTS, addEvents);
-      socket.off("disconnect", onDisconnect);
-      socket.off("connect_error", onConnectError);
+      socket.off('disconnect', onDisconnect);
+      socket.off('connect_error', onConnectError);
       socket.disconnect();
       reset();
     };
@@ -59,13 +53,15 @@ export function useGameSocket(roomId) {
 
   // The client sends intents only; the server decides what is legal.
   const sendAction = async (type, payload) => {
-    if (useGameStore.getState().pendingAction) return;
+    if (useGameStore.getState().pendingAction) return false;
     setPendingAction(type);
-    setError("");
+    setError('');
     try {
       await emit(C2S.GAME_ACTION, { type, payload });
+      return true;
     } catch (error) {
       setError(getUserMessage(error));
+      return false;
     } finally {
       setPendingAction(null);
     }

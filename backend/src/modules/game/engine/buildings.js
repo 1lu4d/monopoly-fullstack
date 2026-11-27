@@ -1,7 +1,7 @@
 // Houses and hotels. Pure checks (throw GameRuleError) shared by the actions and the
 // serializer (which tells the client what is allowed, so the client holds no rules).
 import { BOARD } from './board.js'
-import { GameRuleError } from './errors.js'
+import { GameRuleError, allowed } from './errors.js'
 import { HOTEL_LEVEL, buildingLevel, colorSet, ownerOf, ownsFullSet } from './selectors.js'
 import { rulesOf, supplyOf } from './settings.js'
 
@@ -65,13 +65,4 @@ export function assertCanSellBuilding(state, playerId, tileId) {
   }
 }
 
-// true / false instead of throwing (for the serializer)
-export function allowed(check, ...args) {
-  try {
-    check(...args)
-    return true
-  } catch (error) {
-    if (error instanceof GameRuleError) return false
-    throw error
-  }
-}
+export { allowed }

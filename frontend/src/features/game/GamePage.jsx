@@ -6,9 +6,15 @@ import { useGameStore } from './gameStore.js';
 import { Board } from './components/Board.jsx';
 import { CardModal } from './components/CardModal.jsx';
 import { BuildingMarks } from './components/BuildingMarks.jsx';
+import { AuctionModal } from './components/AuctionModal.jsx';
+import { TradesPanel } from './components/TradesPanel.jsx';
+import { Money } from './components/Money.jsx';
 import { cardText } from '../../lib/i18n.js';
 
-const phaseNames = { ROLL: 'Бросок кубиков', ACTION: 'Действие', DEBT: 'Долг', GAME_OVER: 'Игра завершена' };
+const colorOrder = (asset) => (asset.type === 'property' ? asset.color : asset.type === 'plane' ? 100 : 101);
+const byColor = (a, b) => colorOrder(a) - colorOrder(b) || a.id - b.id;
+
+const phaseNames = { ROLL: 'Бросок кубиков', ACTION: 'Действие', DEBT: 'Долг', AUCTION: 'Аукцион', GAME_OVER: 'Игра завершена' };
 const eventNames = {
   DICE_ROLLED: 'бросил кубики',
   PASSED_GO: 'прошёл через старт и получил $200',
@@ -21,6 +27,15 @@ const eventNames = {
   ASSET_SOLD: 'продал актив',
   BUILDING_BUILT: 'построил',
   BUILDING_SOLD: 'продал',
+  AUCTION_STARTED: 'начал аукцион',
+  AUCTION_BID: 'делает ставку',
+  AUCTION_PASSED: 'пасует',
+  AUCTION_WON: 'выиграл аукцион',
+  AUCTION_UNSOLD: 'аукцион завершён без ставок',
+  TRADE_CREATED: 'предложил обмен',
+  TRADE_ACCEPTED: 'обмен принят',
+  TRADE_DECLINED: 'отклонил обмен',
+  TRADE_CANCELLED: 'обмен отменён',
   DEBT_CREATED: 'получил долг',
   DEBT_PAID: 'погасил долг',
   BANKRUPT: 'объявил банкротство',
@@ -42,6 +57,15 @@ function describeEvent(event, players, assets) {
   if (event.type === 'DEBT_CREATED') return `${prefix}${name} $${event.amount}`;
   if (event.type === 'BUILDING_BUILT') return `${prefix}${name} ${event.level === 5 ? 'отель' : 'дом'} на ${assets.find((asset) => asset.id === event.tileId)?.name} за $${event.cost}`;
   if (event.type === 'BUILDING_SOLD') return `${prefix}${name} ${event.level === 4 ? 'отель' : 'дом'} на ${assets.find((asset) => asset.id === event.tileId)?.name} за $${event.amount}`;
+  if (event.type === 'AUCTION_STARTED') return `${players[event.starterId]?.name} выставил ${assets.find((asset) => asset.id === event.tileId)?.name} на аукцион`;
+  if (event.type === 'AUCTION_BID') return `${prefix}${name}: $${event.bid}`;
+  if (event.type === 'AUCTION_PASSED') return `${prefix}${event.auto ? 'не может поднять ставку и выбывает' : name}`;
+  if (event.type === 'AUCTION_WON') return `${prefix}${name}: ${assets.find((asset) => asset.id === event.tileId)?.name} за $${event.price}`;
+  if (event.type === 'AUCTION_UNSOLD') return `Аукцион: ${assets.find((asset) => asset.id === event.tileId)?.name} остался без владельца`;
+  if (event.type === 'TRADE_CREATED') return `${players[event.fromId]?.name} предложил обмен игроку ${players[event.toId]?.name}`;
+  if (event.type === 'TRADE_ACCEPTED') return `${players[event.toId]?.name} принял обмен с ${players[event.fromId]?.name}`;
+  if (event.type === 'TRADE_DECLINED') return `${prefix}${name} отклонил предложение обмена${event.countered ? ' и ответил встречным' : ''}`;
+  if (event.type === 'TRADE_CANCELLED') return event.reason === 'invalid' ? `Обмен №${event.tradeId} отменён: условия больше не выполняются` : `${prefix}${name} отменил своё предложение обмена`;
   if (event.type === 'CARD_DRAWN') return `${prefix}${name}: ${cardText(event.cardId, event.params)}`;
   return `${prefix}${name}`;
 }
@@ -111,14 +135,15 @@ export function GamePage() {
   const me = game.players[game.you];
   const currentPlayer = game.players[game.currentPlayerId];
   const currentAsset = game.assets.find((asset) => asset.id === me?.pos);
-  const ownedAssets = game.assets.filter((asset) => asset.ownerId === game.you);
+  const ownedAssets = game.assets.filter((asset) => asset.ownerId === game.you).sort(byColor);
   const debtOwedByMe = game.debt?.playerId === game.you;
-  const canSell = myTurn && ['ACTION', 'DEBT'].includes(game.phase) && !pendingAction;
+  const canSell = myTurn && ['ROLL', 'ACTION', 'DEBT'].includes(game.phase) && !pendingAction;
   const winner = game.winnerId ? game.players[game.winnerId] : null;
 
   return (
     <main className="game-page">
       <CardModal players={game.players} />
+      <AuctionModal game={game} sendAction={sendAction} pendingAction={pendingAction} />
       <header className="topbar game-topbar">
         <Link className="wordmark" to="/"><span>M</span> MONOPOLY</Link>
         <div className="game-top-meta">
@@ -146,7 +171,7 @@ export function GamePage() {
               <article className={`game-player ${player.id === game.currentPlayerId ? 'active' : ''} ${player.bankrupt ? 'bankrupt' : ''}`} key={player.id}>
                 <span className="player-avatar" style={{ backgroundColor: player.color }}>{player.name.slice(0, 1).toUpperCase()}</span>
                 <div className="player-info"><strong>{player.name}{player.id === game.you && ' (вы)'}</strong><span>{player.bankrupt ? 'Банкрот' : player.inJail ? 'В тюрьме' : `Клетка ${player.pos}`}</span></div>
-                <strong className="cash-value">${player.cash}</strong>
+                <strong className="cash-value"><Money value={game.debt?.playerId === player.id ? player.cash - game.debt.amount : player.cash} /></strong>
               </article>
             ))}
           </section>
@@ -169,7 +194,17 @@ export function GamePage() {
                   {currentAsset.ownerId === null ? (
                     game.hasBought
                       ? <span className="muted">В этот ход вы уже покупали недвижимость.</span>
-                      : <button className="secondary-button" disabled={!!pendingAction || me.cash < currentAsset.price} onClick={() => sendAction(ACTIONS.BUY_ASSET, { tileId: currentAsset.id })}>Купить за ${currentAsset.price}</button>
+                      : game.auctioned
+                        ? <span className="muted">Эта клетка уже выставлялась на аукцион.</span>
+                        : (
+                          <>
+                            <button className="secondary-button" disabled={!!pendingAction || me.cash < currentAsset.price} onClick={() => sendAction(ACTIONS.BUY_ASSET, { tileId: currentAsset.id })}>Купить за ${currentAsset.price}</button>
+                            {game.rules?.auction !== 'off' && (
+                              <button className="auction-button" disabled={!game.canAuction || !!pendingAction} onClick={() => sendAction(ACTIONS.START_AUCTION)}>Выставить на аукцион</button>
+                            )}
+                            {game.rules?.auction !== 'off' && <span className="muted">{me.cash < currentAsset.price ? 'Не хватает денег: можно только выставить на аукцион. ' : ''}Если завершить ход, не купив клетку, она уйдёт на аукцион.</span>}
+                          </>
+                        )
                   ) : <span className="muted">Владелец: {game.players[currentAsset.ownerId]?.name ?? 'другой игрок'}</span>}
                 </div>
               )}
@@ -180,9 +215,10 @@ export function GamePage() {
                   {debtOwedByMe && <button className="danger-button" disabled={!!pendingAction} onClick={() => sendAction(ACTIONS.DECLARE_BANKRUPTCY)}>Объявить банкротство</button>}
                 </div>
               )}
-              {game.phase === 'ACTION' && <button className="secondary-button" disabled={!myTurn || !!pendingAction} onClick={() => sendAction(ACTIONS.END_TURN)}>Завершить ход</button>}
+              {game.phase === 'ACTION' && myTurn && <button className="secondary-button" disabled={!!pendingAction} onClick={() => sendAction(ACTIONS.END_TURN)}>Завершить ход</button>}
             </div>
           </section>
+          <TradesPanel game={game} sendAction={sendAction} pendingAction={pendingAction} />
           <section className="sidebar-card">
             <div className="sidebar-title"><h2>Ваши активы</h2><span>{ownedAssets.length}</span></div>
             {ownedAssets.length ? (
