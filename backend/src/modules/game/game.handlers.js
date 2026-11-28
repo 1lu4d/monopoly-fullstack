@@ -2,12 +2,14 @@ import { z } from 'zod';
 import { ACTIONS, C2S, S2C } from '@monopoly/shared';
 import { AppError } from '../../common/errors.js';
 import { handle } from '../../sockets/handle.js';
+import { announce } from '../chat/chat.handlers.js';
 import * as service from './game.service.js';
 import { toPublicState } from './game.serializer.js';
 
 const tradeSide = z.object({
   cash: z.number().int().nonnegative(),
   tiles: z.array(z.number().int().nonnegative()).max(40),
+  jailCards: z.number().int().nonnegative().max(10).optional(),
 });
 const tradeIdPayload = z.object({ tradeId: z.number().int().positive() });
 
@@ -79,5 +81,6 @@ export function registerGameHandlers(io, socket) {
     const { state, events } = await service.dispatch(roomId, user.sub, parsed.data);
 
     await broadcast(io, roomId, state, events);
+    if (parsed.data.type === ACTIONS.START) await announce(io, roomId, 'game_started', {});
   }));
 }

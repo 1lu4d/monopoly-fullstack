@@ -3,7 +3,6 @@
 // RNG is injected, so the engine is deterministic and trivially testable.
 import { GameRuleError } from './errors.js'
 import { actions } from './actions.js'
-import { START_CASH } from './rules.js'
 import { currentPlayerId } from './selectors.js'
 import { createDecks } from './cards/deck.js'
 import { createRules } from './settings.js'
@@ -14,6 +13,7 @@ export { GameRuleError, isAuctionDue }
 
 // rules: the host's room settings (see shared/src/rules.js); missing keys use the defaults
 export function createGame(players, rng = Math.random, rules = {}) {
+  const settings = createRules(rules)
   return {
     phase: 'ROLL', // ROLL -> ACTION -> ROLL ... | AUCTION | DEBT | GAME_OVER
     turn: 0,
@@ -21,12 +21,12 @@ export function createGame(players, rng = Math.random, rules = {}) {
     players: Object.fromEntries(
       players.map((p) => [
         p.id,
-        { ...p, pos: 0, cash: START_CASH, jail: null, jailCards: 0, bankrupt: false }
+        { ...p, pos: 0, cash: settings.startingCash, jail: null, jailCards: 0, bankrupt: false }
       ])
     ),
     owners: {}, // tileId -> playerId
     buildings: {}, // tileId -> level (1-4 houses, 5 hotel)
-    rules: createRules(rules),
+    rules: settings,
     dice: null,
     doubles: 0, // doubles rolled in the current turn
     extraRoll: false, // current player must roll again after END_TURN

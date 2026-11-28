@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { ACTIONS } from '@monopoly/shared';
+import { byColor } from '../../../lib/assets.js';
 import { useGameStore } from '../gameStore.js';
 
 const STEP = 10;
 
-function Column({ title, cash, max, onCash, assets, selected, onToggle }) {
+function Column({ title, cash, max, onCash, assets, selected, onToggle, jailCards, jailSelected, onJail }) {
   return (
     <div className="trade-column">
       <h3>{title}</h3>
@@ -12,7 +13,7 @@ function Column({ title, cash, max, onCash, assets, selected, onToggle }) {
         <span>Деньги: <strong>${cash}</strong> <small>из ${max}</small></span>
         <input type="range" min="0" max={max} step={STEP} value={cash} onChange={(event) => onCash(Number(event.target.value))} />
       </label>
-      {assets.length === 0 ? <p className="muted">Нет недвижимости.</p> : (
+      {assets.length === 0 && jailCards === 0 ? <p className="muted">Нет недвижимости.</p> : (
         <ul className="trade-tiles">
           {assets.map((asset) => (
             <li key={asset.id}>
@@ -26,6 +27,19 @@ function Column({ title, cash, max, onCash, assets, selected, onToggle }) {
               >
                 <i style={{ backgroundColor: `var(--property-${asset.color ?? 'neutral'})` }} />
                 {asset.name}
+              </button>
+            </li>
+          ))}
+          {/* Get Out of Jail Free cards: all alike, selected one by one, always last */}
+          {Array.from({ length: jailCards }, (_, index) => (
+            <li key={`jail-${index}`}>
+              <button
+                type="button"
+                className={`trade-tile is-jail-card ${index < jailSelected ? 'is-selected' : ''}`}
+                aria-pressed={index < jailSelected}
+                onClick={() => onJail(index < jailSelected ? index : index + 1)}
+              >
+                <i />Выход из тюрьмы
               </button>
             </li>
           ))}
@@ -51,15 +65,17 @@ export function TradeDialog({ game, sendAction, pendingAction, counterOf, onClos
   const [requestCash, setRequestCash] = useState(counterOf ? Math.min(counterOf.offer.cash, game.players[counterOf.fromId].cash) : 0);
   const [offerTiles, setOfferTiles] = useState(counterOf ? usable(counterOf.request.tiles, game.you) : []);
   const [requestTiles, setRequestTiles] = useState(counterOf ? usable(counterOf.offer.tiles, counterOf.fromId) : []);
+  const [offerJail, setOfferJail] = useState(counterOf ? Math.min(counterOf.request.jailCards ?? 0, me.jailCards) : 0);
+  const [requestJail, setRequestJail] = useState(counterOf ? Math.min(counterOf.offer.jailCards ?? 0, game.players[counterOf.fromId].jailCards) : 0);
 
   const partners = Object.values(game.players).filter((player) => player.id !== game.you && !player.bankrupt);
   const toggle = (setter) => (id) => setter((list) => (list.includes(id) ? list.filter((item) => item !== id) : [...list, id]));
   const partner = partnerId ? game.players[partnerId] : null;
-  const empty = offerCash + requestCash + offerTiles.length + requestTiles.length === 0;
+  const empty = offerCash + requestCash + offerTiles.length + requestTiles.length + offerJail + requestJail === 0;
 
   async function submit() {
-    const offer = { cash: offerCash, tiles: offerTiles };
-    const request = { cash: requestCash, tiles: requestTiles };
+    const offer = { cash: offerCash, tiles: offerTiles, jailCards: offerJail };
+    const request = { cash: requestCash, tiles: requestTiles, jailCards: requestJail };
     const sent = counterOf
       ? await sendAction(ACTIONS.TRADE_COUNTER, { tradeId: counterOf.id, offer, request })
       : await sendAction(ACTIONS.TRADE_CREATE, { toId: partnerId, offer, request });
@@ -97,18 +113,24 @@ export function TradeDialog({ game, sendAction, pendingAction, counterOf, onClos
                 cash={offerCash}
                 max={me.cash}
                 onCash={setOfferCash}
-                assets={game.assets.filter((asset) => asset.ownerId === game.you)}
+                assets={game.assets.filter((asset) => asset.ownerId === game.you).sort(byColor)}
                 selected={offerTiles}
                 onToggle={toggle(setOfferTiles)}
+                jailCards={me.jailCards}
+                jailSelected={offerJail}
+                onJail={setOfferJail}
               />
               <Column
                 title="Вы получаете"
                 cash={requestCash}
                 max={partner.cash}
                 onCash={setRequestCash}
-                assets={game.assets.filter((asset) => asset.ownerId === partnerId)}
+                assets={game.assets.filter((asset) => asset.ownerId === partnerId).sort(byColor)}
                 selected={requestTiles}
                 onToggle={toggle(setRequestTiles)}
+                jailCards={partner.jailCards}
+                jailSelected={requestJail}
+                onJail={setRequestJail}
               />
             </div>
             {error && <p className="error-banner" role="alert">{error}</p>}

@@ -2,8 +2,9 @@
 // (not only on your own turn) except while an auction is running.
 //
 // state.trades: [{ id, fromId, toId, offer, request }]
-//   offer   = what the proposer GIVES   { cash, tiles: [tileId] }
-//   request = what the proposer ASKS    { cash, tiles: [tileId] }
+//   offer   = what the proposer GIVES   { cash, tiles: [tileId], jailCards }
+//   request = what the proposer ASKS    { cash, tiles: [tileId], jailCards }
+// (jailCards = number of Get Out of Jail Free cards; all of them look alike)
 // Trades are public: every player sees every trade, only the two parties can act on it.
 import { BOARD, isPurchasableAsset } from './board.js'
 import { hasBuildingsInSet } from './buildings.js'
@@ -32,14 +33,17 @@ export function assertCanProposeTrade(state, playerId) {
 function side(raw) {
   const cash = raw?.cash ?? 0
   const tiles = raw?.tiles ?? []
+  const jailCards = raw?.jailCards ?? 0
   const valid =
     Number.isInteger(cash) &&
     cash >= 0 &&
+    Number.isInteger(jailCards) &&
+    jailCards >= 0 &&
     Array.isArray(tiles) &&
     tiles.every(Number.isInteger) &&
     new Set(tiles).size === tiles.length
   if (!valid) throw new GameRuleError('INVALID_TRADE')
-  return { cash, tiles: [...tiles].sort((a, b) => a - b) }
+  return { cash, tiles: [...tiles].sort((a, b) => a - b), jailCards }
 }
 
 // Validates and normalises the payload of TRADE_CREATE.
@@ -55,9 +59,9 @@ export function assertTradeHolds(state, { fromId, toId, offer, request }) {
   if (!isActive(state, fromId) || !isActive(state, toId) || fromId === toId) {
     throw new GameRuleError('INVALID_TRADE')
   }
-  if (offer.cash + request.cash + offer.tiles.length + request.tiles.length === 0) {
-    throw new GameRuleError('TRADE_EMPTY')
-  }
+  const items =
+    offer.cash + request.cash + offer.tiles.length + request.tiles.length + offer.jailCards + request.jailCards
+  if (items === 0) throw new GameRuleError('TRADE_EMPTY')
   for (const [tiles, ownerId] of [[offer.tiles, fromId], [request.tiles, toId]]) {
     for (const tileId of tiles) {
       const tile = BOARD[tileId]
@@ -66,6 +70,9 @@ export function assertTradeHolds(state, { fromId, toId, offer, request }) {
       // like selling: the whole colour set must be free of houses / hotels first
       if (hasBuildingsInSet(state, tile)) throw new GameRuleError('TRADE_HAS_BUILDINGS')
     }
+  }
+  if (state.players[fromId].jailCards < offer.jailCards || state.players[toId].jailCards < request.jailCards) {
+    throw new GameRuleError('TRADE_NO_JAIL_CARD')
   }
   if (state.players[fromId].cash < offer.cash) throw new GameRuleError('TRADE_PROPOSER_LACKS_CASH')
   if (state.players[toId].cash < request.cash) throw new GameRuleError('TRADE_RECIPIENT_LACKS_CASH')
@@ -106,6 +113,24 @@ const removeTrade = (state, tradeId) => {
   state.trades = state.trades.filter((trade) => trade.id !== tradeId)
 }
 
+// The card ids travel with the cards, so a card returns to its own deck when it is used.
+// Both sides are taken first and given afterwards, so a card that was just received is never
+// handed straight back in a swap.
+function takeJailCards(player, count) {
+  const ids = []
+  for (let i = 0; i < count; i++) {
+    const id = player.jailCardIds?.pop()
+    if (id) ids.push(id)
+  }
+  player.jailCards -= count
+  return ids
+}
+
+function giveJailCards(player, ids, count) {
+  player.jailCardIds = [...(player.jailCardIds ?? []), ...ids]
+  player.jailCards += count
+}
+
 // Returns true once money / properties changed hands (the caller settles a possible debt).
 export function acceptTrade(state, ctx, playerId, tradeId) {
   assertCanTrade(state, playerId)
@@ -119,6 +144,10 @@ export function acceptTrade(state, ctx, playerId, tradeId) {
   to.cash += trade.offer.cash - trade.request.cash
   for (const tileId of trade.offer.tiles) state.owners[tileId] = trade.toId
   for (const tileId of trade.request.tiles) state.owners[tileId] = trade.fromId
+  const given = takeJailCards(from, trade.offer.jailCards)
+  const received = takeJailCards(to, trade.request.jailCards)
+  giveJailCards(to, given, trade.offer.jailCards)
+  giveJailCards(from, received, trade.request.jailCards)
   removeTrade(state, tradeId)
   ctx.events.push({
     type: 'TRADE_ACCEPTED',

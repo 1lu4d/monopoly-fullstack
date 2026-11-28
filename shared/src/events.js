@@ -1,6 +1,16 @@
-export const C2S = { ROOM_JOIN: "room:join", GAME_ACTION: "game:action" };
+export const C2S = {
+  ROOM_JOIN: "room:join",
+  ROOM_LEAVE: "room:leave",
+  ROOM_SETTINGS: "room:settings",
+  ROOM_KICK: "room:kick",
+  CHAT_SEND: "chat:send",
+  GAME_ACTION: "game:action",
+};
 export const S2C = {
   ROOM_STATE: "room:state",
+  ROOM_KICKED: "room:kicked",
+  CHAT_HISTORY: "chat:history",
+  CHAT_MESSAGE: "chat:message",
   GAME_STATE: "game:state",
   GAME_EVENTS: "game:events",
 };

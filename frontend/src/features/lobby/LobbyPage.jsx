@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../auth/authStore.js';
 import { createRoom, getRoom } from './lobbyApi.js';
 import { getUserMessage } from '../../lib/userMessage.js';
@@ -7,8 +7,9 @@ import { getUserMessage } from '../../lib/userMessage.js';
 export function LobbyPage() {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState('');
-  const [error, setError] = useState('');
   const navigate = useNavigate();
+  const notice = useLocation().state?.notice; // e.g. KICKED: you were removed from a room
+  const [error, setError] = useState(() => (notice ? getUserMessage({ code: notice }) : ''));
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
 

@@ -15,6 +15,8 @@ import {
 } from './selectors.js'
 
 export const START_CASH = 1500
+export const PLANE_BASE_RENT = 25 // doubles with every railroad the owner has
+export const COMPANY_MULTIPLIER = { 1: 4, 2: 10 } // x dice, by number of utilities owned
 export const GO_SALARY = 200
 export const JAIL_TILE = 10
 export const JAIL_FINE = 50
@@ -26,10 +28,10 @@ export const rollDie = (rng) => 1 + Math.floor(rng() * 6)
 
 export function computeRent(state, tile, ownerId, dice) {
   if (tile.type === 'plane') {
-    return 25 * 2 ** (countOwned(state, ownerId, 'plane') - 1)
+    return PLANE_BASE_RENT * 2 ** (countOwned(state, ownerId, 'plane') - 1)
   }
   if (tile.type === 'company') {
-    const multiplier = countOwned(state, ownerId, 'company') === 2 ? 10 : 4
+    const multiplier = COMPANY_MULTIPLIER[countOwned(state, ownerId, 'company')] ?? COMPANY_MULTIPLIER[1]
     return multiplier * (dice[0] + dice[1])
   }
   const level = buildingLevel(state, tile.id)

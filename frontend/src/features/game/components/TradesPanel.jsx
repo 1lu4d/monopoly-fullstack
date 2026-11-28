@@ -6,7 +6,8 @@ import { TradeDialog } from './TradeDialog.jsx';
 
 function Side({ label, side, assets }) {
   const tiles = side.tiles.map((id) => assets.find((asset) => asset.id === id)).filter(Boolean);
-  const nothing = side.cash === 0 && tiles.length === 0;
+  const jail = side.jailCards ?? 0;
+  const nothing = side.cash === 0 && tiles.length === 0 && jail === 0;
   return (
     <div className="trade-side">
       <span className="trade-side-label">{label}</span>
@@ -17,6 +18,7 @@ function Side({ label, side, assets }) {
           {asset.name}
         </span>
       ))}
+      {jail > 0 && <span className="trade-chip is-jail">Выход из тюрьмы{jail > 1 ? ` ×${jail}` : ''}</span>}
       {nothing && <span className="muted">ничего</span>}
     </div>
   );

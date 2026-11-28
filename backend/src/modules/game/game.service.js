@@ -87,8 +87,8 @@ async function start(roomId, userId) {
   const room = await rooms.getRoom(roomId);
   if (room.hostId !== userId) throw new AppError(403, 'HOST_ONLY');
   if (room.players.length < 2) throw new AppError(409, 'NOT_ENOUGH_PLAYERS');
-  // room settings (host-picked rules) will be passed here: createGame(room.players, Math.random, room.settings)
-  const state = createGame(room.players);
+  const { maxPlayers: _maxPlayers, ...rules } = room.settings; // the host's settings: rules + lobby-only options
+  const state = createGame(room.players, Math.random, rules);
   await rooms.markStarted(roomId);
   await repo.save(roomId, state);
   return { state, events: [] };

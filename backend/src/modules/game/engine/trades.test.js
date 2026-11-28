@@ -15,7 +15,7 @@ const accept = (state, id, tradeId) => act(state, id, ACTIONS.TRADE_ACCEPT, { tr
 const decline = (state, id, tradeId) => act(state, id, ACTIONS.TRADE_DECLINE, { tradeId })
 const cancel = (state, id, tradeId) => act(state, id, ACTIONS.TRADE_CANCEL, { tradeId })
 const counter = (state, id, tradeId, payload) => act(state, id, ACTIONS.TRADE_COUNTER, { tradeId, ...payload })
-const side = (cash = 0, tiles = []) => ({ cash, tiles })
+const side = (cash = 0, tiles = [], jailCards = 0) => ({ cash, tiles, jailCards })
 const proposal = (toId, offer = side(), request = side()) => ({ toId, offer, request })
 
 // a owns tiles 1 and 6, b owns 8 and 12, nobody owns the rest; it is a's turn (phase ROLL)
@@ -38,10 +38,10 @@ describe('creating a trade', () => {
   it('can offer and request money and properties at once', () => {
     const { state, events } = create(game(), 'a', proposal('b', side(100, [6, 1]), side(50, [8])))
     expect(state.trades).toEqual([
-      { id: 1, fromId: 'a', toId: 'b', offer: { cash: 100, tiles: [1, 6] }, request: { cash: 50, tiles: [8] } }
+      { id: 1, fromId: 'a', toId: 'b', offer: { cash: 100, tiles: [1, 6], jailCards: 0 }, request: { cash: 50, tiles: [8], jailCards: 0 } }
     ])
     expect(events).toEqual([
-      { type: 'TRADE_CREATED', tradeId: 1, fromId: 'a', toId: 'b', offer: { cash: 100, tiles: [1, 6] }, request: { cash: 50, tiles: [8] } }
+      { type: 'TRADE_CREATED', tradeId: 1, fromId: 'a', toId: 'b', offer: { cash: 100, tiles: [1, 6], jailCards: 0 }, request: { cash: 50, tiles: [8], jailCards: 0 } }
     ])
   })
   it('works for money only (a gift / a request) and for properties only', () => {
@@ -222,7 +222,7 @@ describe('public state', () => {
     const asB = toPublicState(g, 'b')
     const asC = toPublicState(g, 'c')
     expect(asC.trades).toHaveLength(1)
-    expect(asC.trades[0]).toMatchObject({ id: 1, fromId: 'a', toId: 'b', offer: { cash: 100, tiles: [1] }, request: { cash: 0, tiles: [8] }, problem: null })
+    expect(asC.trades[0]).toMatchObject({ id: 1, fromId: 'a', toId: 'b', offer: { cash: 100, tiles: [1], jailCards: 0 }, request: { cash: 0, tiles: [8], jailCards: 0 }, problem: null })
     expect(asA.trades[0]).toMatchObject({ canCancel: true, canAccept: false, canDecline: false })
     expect(asB.trades[0]).toMatchObject({ canCancel: false, canAccept: true, canDecline: true })
     expect(asC.trades[0]).toMatchObject({ canCancel: false, canAccept: false, canDecline: false })
@@ -256,7 +256,7 @@ describe('counter-offers', () => {
   it('declines the proposal and sends a new one to the original proposer in one step', () => {
     const { state, events } = counter(open(), 'b', 1, { offer: side(0, [8]), request: side(40, [1]) })
     expect(state.trades).toEqual([
-      { id: 2, fromId: 'b', toId: 'a', offer: { cash: 0, tiles: [8] }, request: { cash: 40, tiles: [1] } }
+      { id: 2, fromId: 'b', toId: 'a', offer: { cash: 0, tiles: [8], jailCards: 0 }, request: { cash: 40, tiles: [1], jailCards: 0 } }
     ])
     expect(events.map((e) => e.type)).toEqual(['TRADE_DECLINED', 'TRADE_CREATED'])
     expect(events[0]).toEqual({ type: 'TRADE_DECLINED', tradeId: 1, playerId: 'b', countered: true })
@@ -301,5 +301,58 @@ describe('counter-offers', () => {
     expect(toPublicState(g, 'b').trades[0].canCounter).toBe(true)
     expect(toPublicState(g, 'a').trades[0].canCounter).toBe(false)
     expect(toPublicState(g, 'c').trades[0].canCounter).toBe(false)
+  })
+})
+
+describe('Get Out of Jail Free cards in trades', () => {
+  const withCards = () => {
+    const g = game()
+    g.players.a.jailCards = 1
+    g.players.a.jailCardIds = ['chance.jail_free']
+    g.players.b.jailCards = 1
+    g.players.b.jailCardIds = ['chest.jail_free']
+    return g
+  }
+  it('can be offered, requested and swapped', () => {
+    const g = create(withCards(), 'a', proposal('b', side(0, [], 1), side(0, [], 1))).state
+    const done = accept(g, 'b', 1).state
+    expect(done.players.a.jailCards).toBe(1)
+    expect(done.players.b.jailCards).toBe(1)
+    expect(done.players.a.jailCardIds).toEqual(['chest.jail_free'])
+    expect(done.players.b.jailCardIds).toEqual(['chance.jail_free'])
+  })
+  it('a card alone is a valid trade and changes hands with its deck id', () => {
+    const g = create(withCards(), 'a', proposal('b', side(0, [], 1))).state
+    const done = accept(g, 'b', 1).state
+    expect(done.players.a.jailCards).toBe(0)
+    expect(done.players.b.jailCards).toBe(2)
+    expect(done.players.b.jailCardIds).toEqual(['chest.jail_free', 'chance.jail_free'])
+  })
+  it('both parties must really own the cards', () => {
+    const g = game()
+    expect(() => create(g, 'a', proposal('b', side(0, [], 1)))).toThrow('TRADE_NO_JAIL_CARD')
+    expect(() => create(g, 'a', proposal('b', side(), side(0, [], 1)))).toThrow('TRADE_NO_JAIL_CARD')
+    expect(() => create(withCards(), 'a', proposal('b', side(0, [], 2)))).toThrow('TRADE_NO_JAIL_CARD')
+  })
+  it('accepting re-checks that the card is still there', () => {
+    const g = create(withCards(), 'a', proposal('b', side(0, [], 1))).state
+    g.players.a.jailCards = 0
+    expect(() => accept(g, 'b', 1)).toThrow('TRADE_NO_JAIL_CARD')
+  })
+  it('a traded card returns to its own deck when used by the new owner', () => {
+    let g = withCards()
+    g.secret.decks.chance = g.secret.decks.chance.filter((id) => id !== 'chance.jail_free')
+    g = create(g, 'a', proposal('b', side(0, [], 1))).state
+    g = accept(g, 'b', 1).state
+    g.turn = 1
+    g.players.b.jail = { turns: 0 }
+    g.players.b.pos = 10
+    const used = act(g, 'b', ACTIONS.USE_JAIL_CARD).state
+    expect(used.players.b.jailCards).toBe(1)
+    expect(used.secret.decks.chance.at(-1)).toBe('chance.jail_free')
+  })
+  it('malformed counts are rejected', () => {
+    expect(() => create(withCards(), 'a', proposal('b', side(0, [], -1)))).toThrow('INVALID_TRADE')
+    expect(() => create(withCards(), 'a', proposal('b', side(0, [], 0.5)))).toThrow('INVALID_TRADE')
   })
 })

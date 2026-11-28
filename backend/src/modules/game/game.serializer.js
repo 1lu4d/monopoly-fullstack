@@ -9,6 +9,7 @@ import { assertCanStartAuction, availableRaises } from './engine/auction.js'
 import { assertCanProposeTrade, assertCanTrade, tradeProblem } from './engine/trades.js'
 import { buildingLevel } from './engine/selectors.js'
 import { rulesOf } from './engine/settings.js'
+import { rentTable } from './engine/rentTable.js'
 
 // The ONLY place where internal state becomes client-visible.
 // Whitelist fields explicitly (never "copy state and delete secrets").
@@ -79,6 +80,7 @@ export function toPublicState(state, viewerId, now = Date.now()) {
         price,
         color,
         housecost: housecost ?? null,
+        rentTable: rentTable(tile),
         ownerId,
         buildings: buildingLevel(state, id),
         canSell: ownerId === viewerId && !hasBuildingsInSet(state, tile),

@@ -42,6 +42,17 @@ describe('rule settings', () => {
     expect(() => createRules({ liquidation: 'mortgage' })).toThrow('INVALID_RULES')
     expect(RULE_OPTIONS.liquidation).toEqual(['sell'])
   })
+  it('numeric rules accept any integer inside the range', () => {
+    expect(createRules({ startingCash: 2750 }).startingCash).toBe(2750)
+    expect(() => createRules({ startingCash: 499 })).toThrow('INVALID_RULES')
+    expect(() => createRules({ startingCash: 10001 })).toThrow('INVALID_RULES')
+    expect(() => createRules({ startingCash: 1500.5 })).toThrow('INVALID_RULES')
+    expect(() => createRules({ startingCash: '2000' })).toThrow('INVALID_RULES')
+  })
+  it('players start with the chosen starting cash', () => {
+    const g = createGame(players, Math.random, { startingCash: 3000 })
+    expect(Object.values(g.players).map((p) => p.cash)).toEqual([3000, 3000])
+  })
   it('createGame validates the rules', () => {
     expect(() => createGame(players, Math.random, { buildingSupply: 'huge' })).toThrow('INVALID_RULES')
   })

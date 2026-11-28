@@ -1,5 +1,5 @@
 // Rule settings of a game (see shared/src/rules.js for the options the host can pick from).
-import { DEFAULT_RULES, RULE_OPTIONS } from '@monopoly/shared'
+import { DEFAULT_RULES, RULE_OPTIONS, isValidOption } from '@monopoly/shared'
 import { GameRuleError } from './errors.js'
 
 export const BUILDING_SUPPLY = {
@@ -10,7 +10,7 @@ export const BUILDING_SUPPLY = {
 // Validates the host's choices; missing keys fall back to the defaults.
 export function createRules(overrides = {}) {
   for (const [key, value] of Object.entries(overrides)) {
-    if (!RULE_OPTIONS[key]?.includes(value)) throw new GameRuleError('INVALID_RULES')
+    if (!isValidOption(RULE_OPTIONS[key], value)) throw new GameRuleError('INVALID_RULES')
   }
   return { ...DEFAULT_RULES, ...overrides }
 }

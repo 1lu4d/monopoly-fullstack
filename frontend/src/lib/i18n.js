@@ -15,6 +15,15 @@ export function setLocale(lang) {
   try { localStorage.setItem('locale', lang); } catch { /* storage unavailable */ }
 }
 
+// text('chat.system.player_joined', { name }) -> text in the current language
+// (falls back to the default language, then to the path itself).
+export function text(path, params) {
+  const find = (lang) => path.split('.').reduce((node, part) => node?.[part], locales[lang]);
+  const template = find(getLocale()) ?? find(DEFAULT_LOCALE);
+  return typeof template === 'string' ? interpolate(template, params) : path;
+}
+
+// Card ids contain dots ('chance.dividend'), so they have their own lookup.
 export function cardText(cardId, params) {
   const template = locales[getLocale()]?.cards[cardId] ?? locales[DEFAULT_LOCALE].cards[cardId];
   return template ? interpolate(template, params) : cardId;

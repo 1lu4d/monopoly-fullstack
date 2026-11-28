@@ -1,7 +1,11 @@
-// Game rule settings. This is the contract for the future "room settings" screen:
-// the host picks a value for each key (from RULE_OPTIONS) before the game starts and the
-// chosen object goes to createGame(players, rng, rules). Unlisted keys / values are rejected.
-// To add an option: add it here, read it in the engine through state.rules, add a test.
+// Room settings. This is the contract for the room settings panel AND for the engine:
+// the host picks a value for each key before the game starts; the server validates it here
+// and the rule part goes to createGame(players, rng, rules). Unknown keys / values are rejected.
+// To add a setting: add it to RULE_OPTIONS (game rule) or LOBBY_OPTIONS (room only), give it a
+// default, list it in SETTINGS_UI, add texts to locales/<lang>/settings.js, read it in the
+// engine through state.rules, and add a test.
+//
+// An option is either a list of allowed values or a numeric range { min, max, step }.
 export const RULE_OPTIONS = {
   // What a player can do with a property to get cash.
   // 'sell'  = sell it back to the bank for half the price (the property becomes unowned).
@@ -19,10 +23,16 @@ export const RULE_OPTIONS = {
   auctionSeconds: [5, 10, 15, 20, 30],
   // Trading between players (money and properties), also out of turn.
   trading: [true, false],
+  // Money every player starts with.
+  startingCash: { min: 500, max: 10000, step: 100 },
 }
 
-// Every bid raises the current price by one of these amounts.
-export const AUCTION_RAISES = [5, 50, 100]
+// Settings that belong to the room, not to the game rules.
+export const LOBBY_OPTIONS = {
+  maxPlayers: { min: 2, max: 6, step: 1 },
+}
+
+export const SETTINGS_OPTIONS = { ...RULE_OPTIONS, ...LOBBY_OPTIONS }
 
 export const DEFAULT_RULES = Object.freeze({
   liquidation: 'sell',
@@ -31,4 +41,38 @@ export const DEFAULT_RULES = Object.freeze({
   auction: 'realtime',
   auctionSeconds: 10,
   trading: true,
+  startingCash: 1500,
 })
+
+export const DEFAULT_SETTINGS = Object.freeze({ ...DEFAULT_RULES, maxPlayers: 6 })
+
+// Presets the host can apply in one click. More can be added later.
+export const PRESETS = { classic: { ...DEFAULT_SETTINGS } }
+
+// What the settings panel shows, in order. `control`: toggle | choice | range.
+// `visibleWhen`: show only when another setting has this value. liquidation is not listed
+// on purpose: it has a single value until mortgages exist.
+export const SETTINGS_UI = [
+  { key: 'maxPlayers', control: 'range' },
+  { key: 'startingCash', control: 'range', format: 'money' },
+  { key: 'evenBuilding', control: 'toggle' },
+  { key: 'buildingSupply', control: 'choice' },
+  { key: 'trading', control: 'toggle' },
+  { key: 'auction', control: 'choice' },
+  { key: 'auctionSeconds', control: 'choice', format: 'seconds', visibleWhen: { auction: 'realtime' } },
+]
+
+export const isRange = (option) => !Array.isArray(option)
+
+export function isValidOption(option, value) {
+  if (!option) return false
+  if (Array.isArray(option)) return option.includes(value)
+  return Number.isInteger(value) && value >= option.min && value <= option.max
+}
+
+// Every bid raises the current price by one of these amounts.
+export const AUCTION_RAISES = [5, 50, 100]
+
+// Chat limits (the server enforces them, the client uses them for the input).
+export const CHAT_MAX_LENGTH = 200
+export const CHAT_HISTORY_SIZE = 100
