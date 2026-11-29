@@ -1,4 +1,4 @@
-# Monopoly online (скелет)
+# Monopoly online (neurflop edition)
 
 Монорепо на npm workspaces: `shared/` (контракт событий), `backend/` (Express + Socket.IO), `frontend/` (Vite + React).
 
