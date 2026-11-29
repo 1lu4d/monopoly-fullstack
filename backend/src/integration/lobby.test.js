@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { createServer } from 'node:http'
 import { Server } from 'socket.io'
 import { io as connect } from 'socket.io-client'
-import { C2S, S2C, ACTIONS } from '@monopoly/shared'
+import { C2S, S2C, ACTIONS, MAX_SPECTATORS } from '@monopoly/shared'
 
 const db = vi.hoisted(() => ({ rooms: new Map(), chat: new Map(), games: new Map() }))
 vi.mock('../modules/rooms/rooms.repository.js', () => ({
@@ -70,6 +70,7 @@ function client(userId) {
     settings: (patch) => call(C2S.ROOM_SETTINGS, patch),
     kick: (userId) => call(C2S.ROOM_KICK, { userId }),
     leave: () => call(C2S.ROOM_LEAVE),
+    take: () => call(C2S.ROOM_TAKE_SEAT),
     say: (text) => call(C2S.CHAT_SEND, { text }),
     act: (type, payload) => call(C2S.GAME_ACTION, { type, payload }),
     lastRoom: () => seen.room.at(-1),
@@ -119,11 +120,18 @@ describe('joining', () => {
     // the host was put into the room when it was created (no announcement), then they said hello
     expect(late.seen.history[0].map((m) => m.text ?? m.key)).toEqual(['hello'])
   })
-  it('a full room refuses, the limit follows the maxPlayers setting', async () => {
+  it('a full room lets newcomers in as spectators, the limit follows the maxPlayers setting', async () => {
     const { roomId, people: [host] } = await lobby(['h'])
     expect((await host.settings({ maxPlayers: 2 })).ok).toBe(true)
     const one = await client('g1'); expect((await one.join(roomId)).ok).toBe(true)
-    const two = await client('g2'); expect(await two.join(roomId)).toMatchObject({ ok: false, code: 'ROOM_FULL' })
+    const two = await client('g2')
+    const ack = await two.join(roomId)
+    expect(ack.ok).toBe(true)
+    expect(ack.result.players.map((p) => p.id)).toEqual(['h', 'g1']) // not seated
+    expect(ack.result.spectators).toBe(1)
+    await sleep(30)
+    expect(host.lastRoom().spectators).toBe(1)
+    expect(host.keys()).toEqual(['player_joined:g1']) // watching is not announced
   })
 })
 
@@ -261,16 +269,194 @@ describe('starting the game', () => {
     const { people: [, guest] } = await lobby()
     expect(await guest.act(ACTIONS.START)).toMatchObject({ ok: false, code: 'HOST_ONLY' })
   })
-  it('during the game a lost connection is announced (after the grace period) and the return too', async () => {
+})
+
+describe('the disconnect countdown', () => {
+  it('everybody sees who is disconnected and until when; coming back in time clears it', async () => {
+    const { roomId, people: [host, guest] } = await lobby()
+    guest.socket.disconnect()
+    await sleep(60)
+    const offline = host.lastRoom().offline
+    expect(Object.keys(offline)).toEqual(['g1'])
+    expect(offline.g1).toBeGreaterThan(Date.now() - 100)
+    expect(host.lastRoom().serverTime).toBeGreaterThan(0)
+    const back = await client('g1')
+    expect((await back.join(roomId)).ok).toBe(true)
+    await sleep(60)
+    expect(host.lastRoom().offline).toEqual({})
+    await sleep(250) // longer than the grace period: still seated
+    expect((await rooms.getRoom(roomId)).players.map((p) => p.id)).toEqual(['h', 'g1'])
+  })
+  it('in a running game, after the countdown the player is taken out: money and properties go to the bank', async () => {
     const { roomId, people: [host, guest] } = await lobby()
     await host.act(ACTIONS.START)
     await sleep(40)
+    db.games.get(roomId).owners[1] = 'g1' // g1 owns a street
     guest.socket.disconnect()
-    await sleep(300)
-    expect(host.keys()).toContain('player_disconnected:g1')
-    const back = await client('g1'); await back.join(roomId)
+    await sleep(80)
+    expect(host.lastRoom().offline.g1).toBeDefined()
+    expect((await rooms.getRoom(roomId)).players).toHaveLength(2) // still seated during the countdown
+    await sleep(250)
+    const room = await rooms.getRoom(roomId)
+    expect(room.players.map((p) => p.id)).toEqual(['h'])
+    expect(room.eliminated).toEqual(['g1'])
+    expect(host.lastRoom().offline).toEqual({})
+    expect(host.keys()).toContain('player_left:g1')
+    const state = host.seen.game.at(-1)
+    expect(state.players.g1).toMatchObject({ bankrupt: true, left: true, cash: 0 })
+    expect(state.assets.find((a) => a.id === 1).ownerId).toBeNull()
+    expect(state.phase).toBe('GAME_OVER') // only the host is left
+  })
+  it('the removed player can only watch: they come back as a spectator and cannot act', async () => {
+    const { roomId, people: [host, guest] } = await lobby(['h', 'g1', 'g2'])
+    await host.act(ACTIONS.START)
+    await sleep(40)
+    guest.socket.disconnect()
+    await sleep(350)
+    const back = await client('g1')
+    const ack = await back.join(roomId)
+    expect(ack.ok).toBe(true)
+    expect(ack.result.players.map((p) => p.id)).toEqual(['h', 'g2'])
+    expect(ack.result.eliminated).toEqual(['g1'])
+    await sleep(40)
+    expect(back.seen.game.at(-1).players.g1.left).toBe(true)
+    expect(await back.take()).toMatchObject({ ok: false, code: 'ELIMINATED' })
+    expect(await back.act(ACTIONS.TRADE_CREATE, { toId: 'h', offer: { cash: 1, tiles: [] }, request: { cash: 0, tiles: [] } })).toMatchObject({ ok: false })
+  })
+  it('a lost connection in the lobby also counts down; then the player is removed from the room', async () => {
+    const { people: [host, guest] } = await lobby()
+    guest.socket.disconnect()
     await sleep(60)
-    expect(host.keys()).toContain('player_reconnected:g1')
-    expect((await rooms.getRoom(roomId)).players).toHaveLength(2) // nobody is removed from a running game
+    expect(Object.keys(host.lastRoom().offline)).toEqual(['g1'])
+    await sleep(250)
+    expect(host.lastRoom().players.map((p) => p.id)).toEqual(['h'])
+    expect(host.lastRoom().offline).toEqual({})
+  })
+})
+
+describe('spectators', () => {
+  it('a spectator sees the game but cannot act', async () => {
+    const { roomId, people: [host] } = await lobby()
+    await host.act(ACTIONS.START)
+    await sleep(40)
+    const watcher = await client('w')
+    const ack = await watcher.join(roomId)
+    await sleep(40)
+    expect(ack.result.players.map((p) => p.id)).toEqual(['h', 'g1'])
+    const state = watcher.seen.game.at(-1)
+    expect(state.you).toBe('w')
+    expect(state.players.w).toBeUndefined()
+    expect(state.canTrade).toBe(false)
+    expect(await watcher.act(ACTIONS.ROLL_DICE)).toMatchObject({ ok: false, code: 'NOT_YOUR_TURN' })
+    expect(await watcher.act(ACTIONS.AUCTION_BID, { raise: 5 })).toMatchObject({ ok: false })
+    expect(await watcher.act(ACTIONS.START)).toMatchObject({ ok: false, code: 'HOST_ONLY' })
+    expect(await watcher.settings({ trading: false })).toMatchObject({ ok: false })
+  })
+  it('spectators are counted for everybody and the count follows them coming and going', async () => {
+    const { roomId, people: [host] } = await lobby(['h'])
+    await host.settings({ maxPlayers: 2 })
+    const g1 = await client('g1'); await g1.join(roomId)
+    const w1 = await client('w1'); await w1.join(roomId)
+    const w2 = await client('w2'); await w2.join(roomId)
+    await sleep(50)
+    expect(host.lastRoom().spectators).toBe(2)
+    w1.socket.disconnect()
+    await sleep(60)
+    expect(host.lastRoom().spectators).toBe(1)
+  })
+  it(`at most ${MAX_SPECTATORS} spectators per room`, async () => {
+    const { roomId, people: [host] } = await lobby(['h'])
+    await host.settings({ maxPlayers: 2 })
+    const g1 = await client('g1'); await g1.join(roomId)
+    for (let i = 0; i < MAX_SPECTATORS; i++) {
+      const w = await client(`w${i}`)
+      expect((await w.join(roomId)).ok).toBe(true)
+    }
+    const extra = await client('extra')
+    expect(await extra.join(roomId)).toMatchObject({ ok: false, code: 'SPECTATORS_FULL' })
+    const again = await client('w0') // the same person in a second tab is not a new spectator
+    expect((await again.join(roomId)).ok).toBe(true)
+  })
+  it('spectators can chat; their messages are marked', async () => {
+    const { roomId, people: [host] } = await lobby(['h'])
+    await host.settings({ maxPlayers: 2 })
+    const g1 = await client('g1'); await g1.join(roomId)
+    const w = await client('w'); await w.join(roomId)
+    expect((await w.say('hello from the stands')).ok).toBe(true)
+    await sleep(40)
+    const message = host.seen.chat.find((m) => m.kind === 'user')
+    expect(message).toMatchObject({ name: 'w', text: 'hello from the stands', spectator: true })
+    expect(host.keys()).toEqual(['player_joined:g1']) // spectators coming and going are not announced
+  })
+  it('someone who never joined a room cannot chat', async () => {
+    await lobby()
+    const stranger = await client('nobody')
+    expect(await stranger.say('hi')).toMatchObject({ ok: false, code: 'NOT_IN_ROOM' })
+  })
+})
+
+describe('taking a seat', () => {
+  it('lobby: a spectator sits down when a seat frees up and is announced', async () => {
+    const { roomId, people: [host, guest] } = await lobby()
+    await host.settings({ maxPlayers: 2 })
+    const w = await client('w'); await w.join(roomId)
+    expect(await w.take()).toMatchObject({ ok: false, code: 'ROOM_FULL' })
+    await guest.leave()
+    await sleep(40)
+    const ack = await w.take()
+    expect(ack.ok).toBe(true)
+    await sleep(40)
+    expect(host.lastRoom().players.map((p) => p.id)).toEqual(['h', 'w'])
+    expect(host.lastRoom().spectators).toBe(0)
+    expect(host.keys()).toContain('player_joined:w')
+  })
+  it('running game: the newcomer joins with the starting cash and everybody sees them', async () => {
+    const { roomId, people: [host] } = await lobby(['h', 'g1'])
+    await host.settings({ maxPlayers: 3, startingCash: 1800 })
+    await host.act(ACTIONS.START)
+    await sleep(40)
+    const w = await client('w'); await w.join(roomId)
+    await sleep(30)
+    expect(w.lastRoom().players).toHaveLength(2)
+    expect((await w.take()).ok).toBe(true)
+    await sleep(50)
+    const state = host.seen.game.at(-1)
+    expect(state.players.w).toMatchObject({ cash: 1800, pos: 0, bankrupt: false })
+    expect(host.lastRoom().players.map((p) => p.id)).toEqual(['h', 'g1', 'w'])
+    expect(w.seen.game.at(-1).you).toBe('w')
+    expect(await w.take()).toMatchObject({ ok: true }) // asking again is harmless
+    // a fourth person finds the table full
+    const late = await client('late'); await late.join(roomId)
+    expect(await late.take()).toMatchObject({ ok: false, code: 'ROOM_FULL' })
+  })
+  it('a new player is tracked like the others: if they disconnect they are removed after the countdown', async () => {
+    const { roomId, people: [host] } = await lobby(['h', 'g1'])
+    await host.settings({ maxPlayers: 4 })
+    await host.act(ACTIONS.START)
+    await sleep(40)
+    const w = await client('w'); await w.join(roomId); await w.take()
+    w.socket.disconnect()
+    await sleep(350)
+    const room = await rooms.getRoom(roomId)
+    expect(room.players.map((p) => p.id)).toEqual(['h', 'g1'])
+    expect(room.eliminated).toEqual(['w'])
+  })
+})
+
+describe('bankruptcy', () => {
+  it('a bankrupt player loses the seat and can only watch', async () => {
+    const { roomId, people: [host, g1] } = await lobby(['h', 'g1', 'g2'])
+    await host.act(ACTIONS.START)
+    await sleep(40)
+    const state = db.games.get(roomId)
+    state.phase = 'DEBT'
+    state.debt = { playerId: 'h', amount: 99999, creditorId: 'g1', resume: null }
+    expect((await host.act(ACTIONS.DECLARE_BANKRUPTCY)).ok).toBe(true)
+    await sleep(60)
+    expect(g1.lastRoom().players.map((p) => p.id)).toEqual(['g1', 'g2'])
+    expect(g1.lastRoom().eliminated).toEqual(['h'])
+    expect(g1.lastRoom().hostId).toBe('g1')
+    expect(g1.seen.game.at(-1).players.h.bankrupt).toBe(true)
+    expect(await host.take()).toMatchObject({ ok: false, code: 'ELIMINATED' })
   })
 })

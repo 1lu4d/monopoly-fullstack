@@ -41,7 +41,7 @@ function Message({ message }) {
     <li className="chat-message">
       <span className="player-avatar chat-avatar" style={{ backgroundColor: message.color }}>{message.name.slice(0, 1).toUpperCase()}</span>
       <div>
-        <header><strong>{message.name}</strong><time>{timeOf(message.at)}</time></header>
+        <header><strong>{message.name}</strong>{message.spectator && <em className="chat-tag">{text('chat.spectator')}</em>}<time>{timeOf(message.at)}</time></header>
         <p>{message.text}</p>
       </div>
     </li>

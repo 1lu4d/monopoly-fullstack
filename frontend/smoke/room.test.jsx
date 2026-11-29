@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { ACTIONS, DEFAULT_SETTINGS } from '@monopoly/shared'
+import { ACTIONS, DEFAULT_RULES, DEFAULT_SETTINGS } from '@monopoly/shared'
 import { useGameStore } from '../src/features/game/gameStore.js'
 import { useAuthStore } from '../src/features/auth/authStore.js'
 import { WaitingRoom } from '../src/features/game/WaitingRoom.jsx'
@@ -130,10 +130,18 @@ describe('settings panel', () => {
     const slider = container.querySelector('input#setting-maxPlayers')
     expect([slider.min, slider.max]).toEqual(['2', '6'])
   })
-  it('the Classic preset resets everything in one patch', () => {
-    const { onChange } = panel({ ...DEFAULT_SETTINGS, trading: false, startingCash: 3000 })
+  it('the Classic preset resets the RULES in one patch and never touches the room size', () => {
+    const { onChange } = panel({ ...DEFAULT_SETTINGS, trading: false, startingCash: 3000, maxPlayers: 3 })
     fireEvent.click(screen.getByRole('button', { name: 'Классика' }))
-    expect(onChange).toHaveBeenLastCalledWith(DEFAULT_SETTINGS)
+    expect(onChange).toHaveBeenLastCalledWith(DEFAULT_RULES)
+    expect(onChange.mock.calls.at(-1)[0]).not.toHaveProperty('maxPlayers')
+  })
+  it('the Classic preset stays selected whatever the max players is set to', () => {
+    panel({ ...DEFAULT_SETTINGS, maxPlayers: 3 })
+    expect(screen.getByRole('button', { name: 'Классика' }).className).toContain('is-selected')
+    cleanup()
+    panel({ ...DEFAULT_SETTINGS, maxPlayers: 2, trading: false })
+    expect(screen.getByRole('button', { name: 'Классика' }).className).not.toContain('is-selected')
   })
   it('the Classic preset is marked as active when the settings match it', () => {
     panel()

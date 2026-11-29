@@ -110,6 +110,18 @@ export function useGameSocket(roomId) {
     }
   };
 
+  // A spectator sits down at a free seat (in a running game: as a new player).
+  const takeSeat = async () => {
+    setError('');
+    try {
+      await emit(C2S.ROOM_TAKE_SEAT);
+      return true;
+    } catch (error) {
+      setError(getUserMessage(error));
+      return false;
+    }
+  };
+
   const leaveRoom = async () => {
     try {
       await emit(C2S.ROOM_LEAVE);
@@ -117,5 +129,5 @@ export function useGameSocket(roomId) {
     navigate('/');
   };
 
-  return { sendAction, sendChat, updateSettings, kickPlayer, leaveRoom };
+  return { sendAction, sendChat, updateSettings, kickPlayer, takeSeat, leaveRoom };
 }

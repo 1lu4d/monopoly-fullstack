@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { DEFAULT_SETTINGS, PRESETS, SETTINGS_OPTIONS, SETTINGS_UI } from '@monopoly/shared';
+import { PRESETS, SETTINGS_OPTIONS, SETTINGS_UI } from '@monopoly/shared';
 import { text } from '../../../lib/i18n.js';
 
 const formatValue = (format, value) => {
@@ -81,7 +81,7 @@ export function SettingsPanel({ settings, editable, onChange, showPresets = true
           {Object.entries(PRESETS).map(([name, preset]) => {
             const active = Object.entries(preset).every(([key, value]) => settings[key] === value);
             return (
-              <button type="button" key={name} className={active ? 'is-selected' : ''} onClick={() => onChange({ ...DEFAULT_SETTINGS, ...preset })}>
+              <button type="button" key={name} className={active ? 'is-selected' : ''} onClick={() => onChange({ ...preset })}>
                 {text(`settings.presets.${name}`)}
               </button>
             );

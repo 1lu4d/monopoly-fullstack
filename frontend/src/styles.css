@@ -431,3 +431,21 @@ html { font-size: clamp(16px, 0.8vmin + 5px, 30px); }
 .trade-tile.is-jail-card.is-selected { border-style: solid; background: #ffefd2; }
 .trade-tile.is-jail-card i { background: #e08a1e; }
 .trade-chip.is-jail { border: 2px dashed #e08a1e; background: #fff8ee; }
+
+/* ---------- disconnected players, spectators, joining ---------- */
+.offline-badge { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 2px 8px; border-radius: 99px; background: #fdecea; color: #c0392b; font-size: .72rem; font-weight: 800; vertical-align: middle; animation: offline-pulse 1.6s ease-in-out infinite; }
+.offline-badge svg { flex: 0 0 auto; }
+@keyframes offline-pulse { 50% { background: #f8c9c4; } }
+@media (prefers-reduced-motion: reduce) { .offline-badge { animation: none; } }
+.tile-tokens span.is-offline, .board-center-players span.is-offline { box-shadow: 0 0 0 2px #d6453d; opacity: .6; }
+.spectators-line { margin: -6px 0 8px; }
+.spectator-notice { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.spectator-pill { padding: 5px 12px; border-radius: 99px; background: #eef2ef; color: #4d6155; font-size: .8rem; font-weight: 700; }
+.spectator-notice .secondary-button { width: auto; min-height: 36px; padding: 0 16px; font-size: .84rem; }
+.chat-tag { padding: 1px 7px; border-radius: 99px; background: #eef2ef; color: #6b8173; font-size: .62rem; font-style: normal; font-weight: 700; }
+.is-blurred { filter: blur(7px) saturate(.9); pointer-events: none; user-select: none; }
+.seat-overlay { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 20px; background: rgba(16, 60, 46, .35); }
+.seat-card { width: min(440px, 100%); display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 30px 28px 24px; border-radius: 20px; background: var(--card); box-shadow: 0 24px 60px rgba(16, 60, 46, .4); text-align: center; animation: card-pop .22s ease-out; }
+.seat-card h2, .seat-card p { margin: 0; }
+.seat-card h2 { font: 800 1.6rem/1.15 'Segoe UI', sans-serif; letter-spacing: -.03em; }
+.seat-card .primary-button { width: 100%; }

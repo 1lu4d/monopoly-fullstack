@@ -35,11 +35,30 @@ describe('creating and joining', () => {
     expect(again.room.players).toHaveLength(1)
     expect((await service.enterRoom(id, user('p1'))).added).toBe(true)
   })
-  it('the room is full at the maxPlayers setting', async () => {
+  it('with the room full a newcomer is only a spectator (no seat, no error)', async () => {
     const { id } = await service.createRoom(user('h'))
     await service.updateSettings(id, 'h', { maxPlayers: 2 })
     await service.joinRoom(id, user('p1'))
-    await failsWith(service.joinRoom(id, user('p2')), 'ROOM_FULL')
+    const result = await service.enterRoom(id, user('p2'))
+    expect(result).toMatchObject({ seated: false, added: false })
+    expect(result.room.players.map((p) => p.id)).toEqual(['h', 'p1'])
+  })
+  it('a free seat in the lobby is taken at once', async () => {
+    const { id } = await service.createRoom(user('h'))
+    expect(await service.enterRoom(id, user('p1'))).toMatchObject({ seated: true, added: true })
+    expect(await service.enterRoom(id, user('p1'))).toMatchObject({ seated: true, added: false })
+  })
+  it('two people racing for the last seat: only one gets it', async () => {
+    const { id } = await service.createRoom(user('h'))
+    await service.updateSettings(id, 'h', { maxPlayers: 2 })
+    const [a, b] = await Promise.all([service.enterRoom(id, user('x')), service.enterRoom(id, user('y'))])
+    expect([a.seated, b.seated].sort()).toEqual([false, true])
+    expect((await service.getRoom(id)).players).toHaveLength(2)
+  })
+  it('a kicked user cannot even watch', async () => {
+    const id = await lobby()
+    await service.kickPlayer(id, 'h', 'p1')
+    await failsWith(service.enterRoom(id, user('p1')), 'KICKED')
   })
   it('a freed colour is given to the next player', async () => {
     const id = await lobby()
@@ -48,11 +67,12 @@ describe('creating and joining', () => {
     expect(room.players.map((p) => p.color).sort()).toEqual(['blue', 'green', 'red'].sort())
     expect(new Set(room.players.map((p) => p.color)).size).toBe(3)
   })
-  it('nobody can join once the game started', async () => {
+  it('in a running game a newcomer watches first, even with free seats', async () => {
     const id = await lobby()
     await service.markStarted(id)
-    await failsWith(service.joinRoom(id, user('late')), 'GAME_STARTED')
-    expect((await service.enterRoom(id, user('p1'))).added).toBe(false) // players can still come back
+    expect(await service.enterRoom(id, user('late'))).toMatchObject({ seated: false, added: false })
+    expect((await service.getRoom(id)).players).toHaveLength(3)
+    expect(await service.enterRoom(id, user('p1'))).toMatchObject({ seated: true, added: false }) // players come back
   })
   it('rooms saved before settings existed get the defaults', async () => {
     store.set('old', { id: 'old', hostId: 'h', status: 'lobby', players: [{ id: 'h', name: 'h', color: 'red' }] })
@@ -144,5 +164,48 @@ describe('kicking', () => {
     await failsWith(service.kickPlayer(id, 'h', 'stranger'), 'NOT_IN_ROOM')
     await service.markStarted(id)
     await failsWith(service.kickPlayer(id, 'h', 'p1'), 'GAME_STARTED')
+  })
+})
+
+describe('seats and spectators', () => {
+  it('seatsFree follows the maxPlayers setting and the people sitting', async () => {
+    const id = await lobby()
+    expect(service.seatsFree(await service.getRoom(id))).toBe(true)
+    await service.updateSettings(id, 'h', { maxPlayers: 3 })
+    expect(service.seatsFree(await service.getRoom(id))).toBe(false)
+  })
+  it('eliminating a player frees the seat and marks them (they can only watch)', async () => {
+    const id = await lobby()
+    const room = await service.eliminateNow(id, 'p1')
+    expect(room.players.map((p) => p.id)).toEqual(['h', 'p2'])
+    expect(room.eliminated).toEqual(['p1'])
+    expect(service.seatsFree(room)).toBe(true)
+  })
+  it('an eliminated player who comes back is a spectator, even in the lobby with free seats', async () => {
+    const id = await lobby()
+    await service.eliminateNow(id, 'p1')
+    expect(await service.enterRoom(id, user('p1'))).toMatchObject({ seated: false })
+    await expect(service.seatNow(id, user('p1'))).rejects.toMatchObject({ code: 'ELIMINATED' })
+  })
+  it('eliminating the host passes the host role on', async () => {
+    const id = await lobby()
+    const room = await service.eliminateNow(id, 'h')
+    expect(room.hostId).toBe('p1')
+  })
+  it('eliminating someone who does not sit there changes nothing', async () => {
+    const id = await lobby()
+    const room = await service.eliminateNow(id, 'stranger')
+    expect(room.eliminated).toEqual([])
+  })
+  it('a full table refuses a seat; the error is ROOM_FULL', async () => {
+    const id = await lobby()
+    await service.updateSettings(id, 'h', { maxPlayers: 3 })
+    await expect(service.seatNow(id, user('late'))).rejects.toMatchObject({ code: 'ROOM_FULL' })
+  })
+  it('a new seat gets a free colour', async () => {
+    const id = await lobby()
+    await service.eliminateNow(id, 'p1') // blue is free again
+    const room = await service.seatNow(id, user('n'))
+    expect(room.players.find((p) => p.id === 'n').color).toBe('blue')
   })
 })

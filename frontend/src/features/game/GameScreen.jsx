@@ -12,12 +12,14 @@ import { CardModal } from './components/CardModal.jsx';
 import { ChatDock } from './components/Chat.jsx';
 import { Dice } from './components/Dice.jsx';
 import { Money } from './components/Money.jsx';
+import { OfflineBadge } from './components/OfflineBadge.jsx';
+import { SpectatorNotice } from './SeatGate.jsx';
 import { SettingsPanel } from './components/SettingsPanel.jsx';
 import { TileDetails } from './components/TileDetails.jsx';
 import { TradesPanel } from './components/TradesPanel.jsx';
 
 // The centre of the board: logo (top left), the dice and ONE button: roll / roll again / end turn.
-function BoardCenter({ game, myTurn, currentPlayer, winner, pendingAction, sendAction }) {
+function BoardCenter({ game, offline, myTurn, currentPlayer, winner, pendingAction, sendAction }) {
   const rollKey = useGameStore((state) => state.rollKey);
 
   // After a double the turn goes on: "end turn" and the next roll are one click.
@@ -49,7 +51,7 @@ function BoardCenter({ game, myTurn, currentPlayer, winner, pendingAction, sendA
       <Dice dice={game.dice} rollKey={rollKey} />
       <div className="board-control">{control}</div>
       <div className="board-center-players">
-        {Object.values(game.players).map((player) => <span key={player.id} className={player.id === game.currentPlayerId ? 'is-current' : ''} style={{ backgroundColor: player.color }} title={player.name}>{player.name.slice(0, 1).toUpperCase()}</span>)}
+        {Object.values(game.players).filter((player) => !player.bankrupt).map((player) => <span key={player.id} className={`${player.id === game.currentPlayerId ? 'is-current' : ''} ${offline[player.id] ? 'is-offline' : ''}`} style={{ backgroundColor: player.color }} title={player.name}>{player.name.slice(0, 1).toUpperCase()}</span>)}
       </div>
     </>
   );
@@ -106,7 +108,7 @@ function ActionPanel({ game, me, myTurn, pendingAction, sendAction }) {
   );
 }
 
-export function GameScreen({ room, game, connection, error, pendingAction, sendAction, sendChat }) {
+export function GameScreen({ room, game, connection, error, pendingAction, sendAction, sendChat, takeSeat }) {
   const events = useGameStore((state) => state.events);
   const [tileId, setTileId] = useState(null);
 
@@ -116,6 +118,8 @@ export function GameScreen({ room, game, connection, error, pendingAction, sendA
   const ownedAssets = game.assets.filter((asset) => asset.ownerId === game.you).sort(byColor);
   const canSell = myTurn && ['ROLL', 'ACTION', 'DEBT'].includes(game.phase) && !pendingAction;
   const winner = game.winnerId ? game.players[game.winnerId] : null;
+  const offline = room.offline ?? {};
+  const spectator = !room.players.some((player) => player.id === game.you); // watching: no controls
 
   return (
     <main className="game-page">
@@ -127,29 +131,31 @@ export function GameScreen({ room, game, connection, error, pendingAction, sendA
         <div className="game-top-meta">
           <span className="room-code">КОМНАТА <strong>{room.id}</strong></span>
           <span className={`connection-label ${connection}`}><i />{connection === 'connected' ? 'В сети' : 'Переподключение…'}</span>
+          <SpectatorNotice room={room} userId={game.you} takeSeat={takeSeat} />
         </div>
       </header>
       <div className="shell game-shell">
         <ChatDock roomId={room.id} sendChat={sendChat} />
         <section className="board-column">
-          <Board players={game.players} assets={game.assets} onSelectTile={setTileId}>
-            <BoardCenter game={game} myTurn={myTurn} currentPlayer={currentPlayer} winner={winner} pendingAction={pendingAction} sendAction={sendAction} />
+          <Board players={game.players} assets={game.assets} offline={offline} onSelectTile={setTileId}>
+            <BoardCenter game={game} offline={offline} myTurn={myTurn} currentPlayer={currentPlayer} winner={winner} pendingAction={pendingAction} sendAction={sendAction} />
           </Board>
         </section>
         <aside className="game-sidebar">
           <section className="sidebar-card">
             <div className="sidebar-title"><h2>Игроки</h2><span>{room.players.length}/{room.settings.maxPlayers}</span></div>
+            {room.spectators > 0 && <p className="muted small-copy spectators-line">Наблюдают: {room.spectators}</p>}
             {Object.values(game.players).map((player) => (
               <article className={`game-player ${player.id === game.currentPlayerId ? 'active' : ''} ${player.bankrupt ? 'bankrupt' : ''}`} key={player.id}>
                 <span className="player-avatar" style={{ backgroundColor: player.color }}>{player.name.slice(0, 1).toUpperCase()}</span>
-                <div className="player-info"><strong>{player.name}{player.id === game.you && ' (вы)'}</strong><span>{player.bankrupt ? 'Банкрот' : player.inJail ? 'В тюрьме' : `Клетка ${player.pos}`}</span></div>
+                <div className="player-info"><strong>{player.name}{player.id === game.you && ' (вы)'}{offline[player.id] && <OfflineBadge deadline={offline[player.id]} serverTime={room.serverTime} />}</strong><span>{player.left ? 'Вышел из игры' : player.bankrupt ? 'Банкрот' : player.inJail ? 'В тюрьме' : `Клетка ${player.pos}`}</span></div>
                 <strong className="cash-value"><Money value={game.debt?.playerId === player.id ? player.cash - game.debt.amount : player.cash} /></strong>
               </article>
             ))}
           </section>
-          <ActionPanel game={game} me={me} myTurn={myTurn} pendingAction={pendingAction} sendAction={sendAction} />
-          <TradesPanel game={game} sendAction={sendAction} pendingAction={pendingAction} />
-          <section className="sidebar-card">
+          {!spectator && <ActionPanel game={game} me={me} myTurn={myTurn} pendingAction={pendingAction} sendAction={sendAction} />}
+          {!spectator && <TradesPanel game={game} sendAction={sendAction} pendingAction={pendingAction} />}
+          {!spectator && <section className="sidebar-card">
             <div className="sidebar-title"><h2>Ваши активы</h2><span>{ownedAssets.length}</span></div>
             {ownedAssets.length ? (
               <ul className="asset-list">{ownedAssets.map((asset) => (
@@ -167,7 +173,7 @@ export function GameScreen({ room, game, connection, error, pendingAction, sendA
                 </li>
               ))}</ul>
             ) : <p className="muted small-copy">Пока у вас нет недвижимости.</p>}
-          </section>
+          </section>}
           <section className="sidebar-card event-card">
             <div className="sidebar-title"><h2>События</h2></div>
             {events.length ? <ul>{events.slice().reverse().map((event, index) => <li key={`${event.type}-${index}`}>{describeEvent(event, game.players, game.assets)}</li>)}</ul> : <p className="muted small-copy">События партии появятся здесь.</p>}

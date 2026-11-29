@@ -3,6 +3,8 @@ import { useGameSocket } from './useGameSocket.js';
 import { useGameStore } from './gameStore.js';
 import { GameScreen } from './GameScreen.jsx';
 import { WaitingRoom } from './WaitingRoom.jsx';
+import { SeatGate } from './SeatGate.jsx';
+import { useAuthStore } from '../auth/authStore.js';
 
 // Connecting -> waiting room (before the game starts) -> the game.
 export function GamePage() {
@@ -13,6 +15,7 @@ export function GamePage() {
   const error = useGameStore((state) => state.error);
   const connection = useGameStore((state) => state.connection);
   const pendingAction = useGameStore((state) => state.pendingAction);
+  const user = useAuthStore((state) => state.user);
 
   if (connection !== 'connected' || !room) {
     return (
@@ -29,6 +32,12 @@ export function GamePage() {
     );
   }
 
-  if (!game) return <WaitingRoom room={room} connection={connection} {...socket} />;
-  return <GameScreen room={room} game={game} connection={connection} error={error} pendingAction={pendingAction} sendAction={socket.sendAction} sendChat={socket.sendChat} />;
+  // Not sitting at the table? Choose first: join (a free seat) or watch.
+  return (
+    <SeatGate room={room} userId={user?.id} started={!!game} takeSeat={socket.takeSeat}>
+      {game
+        ? <GameScreen room={room} game={game} connection={connection} error={error} pendingAction={pendingAction} sendAction={socket.sendAction} sendChat={socket.sendChat} takeSeat={socket.takeSeat} />
+        : <WaitingRoom room={room} connection={connection} {...socket} />}
+    </SeatGate>
+  );
 }

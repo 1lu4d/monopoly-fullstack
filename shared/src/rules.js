@@ -46,8 +46,10 @@ export const DEFAULT_RULES = Object.freeze({
 
 export const DEFAULT_SETTINGS = Object.freeze({ ...DEFAULT_RULES, maxPlayers: 6 })
 
-// Presets the host can apply in one click. More can be added later.
-export const PRESETS = { classic: { ...DEFAULT_SETTINGS } }
+// Presets the host can apply in one click. They hold game RULES only: the room options
+// (LOBBY_OPTIONS, e.g. maxPlayers) are independent of presets and never touched by them.
+// More presets can be added later.
+export const PRESETS = { classic: { ...DEFAULT_RULES } }
 
 // What the settings panel shows, in order. `control`: toggle | choice | range.
 // `visibleWhen`: show only when another setting has this value. liquidation is not listed
@@ -76,3 +78,9 @@ export const AUCTION_RAISES = [5, 50, 100]
 // Chat limits (the server enforces them, the client uses them for the input).
 export const CHAT_MAX_LENGTH = 200
 export const CHAT_HISTORY_SIZE = 100
+
+// A seated player who loses the connection has this long to come back before they are
+// removed from the room (lobby) or from the game (they can only watch afterwards).
+export const DISCONNECT_GRACE_MS = 60_000
+// How many people may watch one room at the same time.
+export const MAX_SPECTATORS = 20

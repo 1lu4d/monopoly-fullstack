@@ -2,23 +2,15 @@ import { ACTIONS } from '@monopoly/shared';
 import { AppError } from '../../common/errors.js';
 import * as rooms from '../rooms/rooms.service.js';
 import * as repo from './game.repository.js';
-import { createGame, applyAction, settleAuction, isAuctionDue, GameRuleError } from './engine/index.js';
+import { createKeyedLock } from '../../common/lock.js';
+import { createGame, applyAction, settleAuction, isAuctionDue, addPlayerToGame, removePlayerFromGame, GameRuleError } from './engine/index.js';
 import { toPublicState } from './game.serializer.js';
 
 // ---------- one action at a time per room ----------
 // Realtime auctions mean several players act at once; without this, two bids could both be
 // computed from the same saved state and one would be lost (load-modify-save race).
-// In-process lock: right for ONE server instance. For several instances use a Redis lock.
-const locks = new Map();
-
-function withRoomLock(roomId, task) {
-  const previous = locks.get(roomId) ?? Promise.resolve();
-  const run = previous.then(task);
-  const tail = run.catch(() => {});
-  locks.set(roomId, tail);
-  tail.then(() => { if (locks.get(roomId) === tail) locks.delete(roomId); });
-  return run;
-}
+const locks = createKeyedLock();
+const withRoomLock = (roomId, task) => locks.run(roomId, task);
 
 // ---------- pushing changes the server makes by itself (auction timer) ----------
 let notifier = () => {};
@@ -89,7 +81,37 @@ async function start(roomId, userId) {
   if (room.players.length < 2) throw new AppError(409, 'NOT_ENOUGH_PLAYERS');
   const { maxPlayers: _maxPlayers, ...rules } = room.settings; // the host's settings: rules + lobby-only options
   const state = createGame(room.players, Math.random, rules);
-  await rooms.markStarted(roomId);
+  await rooms.markStartedNow(roomId); // the caller (lifecycle.startGame) holds the room lock
   await repo.save(roomId, state);
   return { state, events: [] };
+}
+
+// A player stayed disconnected too long: take them out of the running game (see engine/leave.js).
+// -> { state, events } or null
+export function removePlayer(roomId, userId) {
+  return withRoomLock(roomId, async () => {
+    let state = await repo.load(roomId);
+    if (!state) return null;
+    state = await settleIfDue(roomId, state);
+    const result = removePlayerFromGame(state, userId);
+    if (!result) return null;
+    await repo.save(roomId, result.state);
+    syncAuctionTimer(roomId, result.state);
+    return result;
+  });
+}
+
+// Someone takes a free seat in a running game.
+export function addPlayer(roomId, player) {
+  return withRoomLock(roomId, async () => {
+    try {
+      const state = await repo.load(roomId);
+      if (!state) throw new AppError(404, 'GAME_NOT_FOUND');
+      const result = addPlayerToGame(state, player);
+      await repo.save(roomId, result.state);
+      return result;
+    } catch (e) {
+      throw e instanceof GameRuleError ? new AppError(422, e.code) : e;
+    }
+  });
 }

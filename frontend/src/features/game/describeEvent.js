@@ -2,6 +2,8 @@ import { cardText } from '../../lib/i18n.js';
 
 const eventNames = {
   DICE_ROLLED: 'бросил кубики',
+  PLAYER_LEFT: 'исключён из игры: нет соединения',
+  PLAYER_JOINED: 'вошёл в игру',
   PASSED_GO: 'прошёл через старт и получил $200',
   MOVED: 'переместился по полю',
   SENT_TO_JAIL: 'отправлен в тюрьму',

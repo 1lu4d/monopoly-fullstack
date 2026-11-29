@@ -152,5 +152,33 @@ export function finishAuction(state, ctx) {
   state.phase = 'ACTION'
 }
 
+// A player left the game while an auction runs. If they started it or lead it the auction is
+// cancelled (unsold); otherwise they just drop out of the bidding.
+export function removeBidder(state, ctx, playerId) {
+  const auction = state.auction
+  if (state.phase !== 'AUCTION' || !auction) return
+  if (auction.starterId === playerId || auction.bidderId === playerId) {
+    ctx.events.push({ type: 'AUCTION_UNSOLD', tileId: auction.tileId })
+    state.auction = null
+    state.phase = 'ACTION'
+    return
+  }
+  if (auction.mode !== 'turns') return
+  const wasTurn = auction.turnId === playerId
+  const at = auction.order.indexOf(playerId)
+  auction.passed = auction.passed.filter((id) => id !== playerId)
+  if (!wasTurn) {
+    auction.order = auction.order.filter((id) => id !== playerId)
+    return
+  }
+  // it was their turn: hand it on from their place in the order, then drop them
+  const next = [...auction.order.slice(at + 1), ...auction.order.slice(0, at)].find(
+    (id) => id !== auction.bidderId && !auction.passed.includes(id) && id !== playerId
+  )
+  auction.order = auction.order.filter((id) => id !== playerId)
+  if (next) auction.turnId = next
+  else finishAuction(state, ctx)
+}
+
 export const isAuctionDue = (state, now) =>
   state.phase === 'AUCTION' && state.auction?.mode === 'realtime' && now >= state.auction.endsAt

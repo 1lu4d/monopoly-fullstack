@@ -10,6 +10,7 @@ import { finishAuction, isAuctionDue } from './auction.js'
 import { pruneTrades } from './trades.js'
 
 export { GameRuleError, isAuctionDue }
+export { addPlayerToGame, removePlayerFromGame } from './leave.js'
 
 // rules: the host's room settings (see shared/src/rules.js); missing keys use the defaults
 export function createGame(players, rng = Math.random, rules = {}) {

@@ -1,25 +1,32 @@
-// Who is connected to which room. A player who loses the connection is NOT treated as gone
-// at once (page refresh, short network drop): only after `graceMs` without any connection
-// does onOffline fire; if they come back first, nothing happens. onOnline fires only when
-// they come back after onOffline had fired.
-export function createPresence({ graceMs = 15_000, onOffline, onOnline }) {
+import { DISCONNECT_GRACE_MS } from '@monopoly/shared';
+
+// Who is connected to which room (seated players only). A player who loses the connection is
+// NOT treated as gone at once (page refresh, short network drop): the countdown starts and only
+// when graceMs pass without any connection does onOffline fire. While the countdown runs
+// everyone can see it (offline(roomId) -> { userId: deadline }); coming back in time cancels it.
+//   onDisconnect(room, user, deadline)  the last connection of a player dropped
+//   onReconnect(room, user)             they came back before the deadline
+//   onOffline(room, user)               the deadline passed
+export function createPresence({ graceMs = DISCONNECT_GRACE_MS, onDisconnect, onReconnect, onOffline }) {
   const sockets = new Map(); // "room:user" -> Set of socket ids
-  const timers = new Map(); // "room:user" -> pending timeout
-  const offline = new Set(); // "room:user" announced as offline
+  const pending = new Map(); // "room:user" -> { roomId, userId, deadline, timer }
   const keyOf = (roomId, userId) => `${roomId}:${userId}`;
 
-  function clearTimer(key) {
-    clearTimeout(timers.get(key));
-    timers.delete(key);
+  function cancel(key) {
+    const entry = pending.get(key);
+    if (!entry) return null;
+    clearTimeout(entry.timer);
+    pending.delete(key);
+    return entry;
   }
 
   return {
     connect(roomId, userId, socketId) {
       const key = keyOf(roomId, userId);
-      clearTimer(key);
+      const wasCounting = cancel(key);
       if (!sockets.has(key)) sockets.set(key, new Set());
       sockets.get(key).add(socketId);
-      if (offline.delete(key)) onOnline?.(roomId, userId);
+      if (wasCounting) onReconnect?.(roomId, userId);
     },
 
     disconnect(roomId, userId, socketId) {
@@ -29,22 +36,29 @@ export function createPresence({ graceMs = 15_000, onOffline, onOnline }) {
       set.delete(socketId);
       if (set.size > 0) return; // still connected from another tab
       sockets.delete(key);
-      clearTimer(key);
+      cancel(key);
+      const deadline = Date.now() + graceMs;
       const timer = setTimeout(() => {
-        timers.delete(key);
-        offline.add(key);
+        pending.delete(key);
         onOffline?.(roomId, userId);
       }, graceMs);
       timer.unref?.();
-      timers.set(key, timer);
+      pending.set(key, { roomId, userId, deadline, timer });
+      onDisconnect?.(roomId, userId, deadline);
     },
 
     // the player was removed from the room (left / kicked): forget everything about them
     forget(roomId, userId) {
       const key = keyOf(roomId, userId);
-      clearTimer(key);
+      cancel(key);
       sockets.delete(key);
-      offline.delete(key);
+    },
+
+    // players of the room whose countdown is running: { userId: deadline (ms) }
+    offline(roomId) {
+      const result = {};
+      for (const entry of pending.values()) if (entry.roomId === roomId) result[entry.userId] = entry.deadline;
+      return result;
     },
 
     isOnline: (roomId, userId) => sockets.has(keyOf(roomId, userId)),

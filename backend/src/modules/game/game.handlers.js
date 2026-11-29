@@ -3,8 +3,10 @@ import { ACTIONS, C2S, S2C } from '@monopoly/shared';
 import { AppError } from '../../common/errors.js';
 import { handle } from '../../sockets/handle.js';
 import { announce } from '../chat/chat.handlers.js';
+import * as lifecycle from '../lifecycle/lifecycle.service.js';
+import { emitRoom } from '../rooms/rooms.handlers.js';
+import { broadcast } from './game.broadcast.js';
 import * as service from './game.service.js';
-import { toPublicState } from './game.serializer.js';
 
 const tradeSide = z.object({
   cash: z.number().int().nonnegative(),
@@ -55,15 +57,6 @@ const actionSchema = z.discriminatedUnion('type', [
   }),
 ]);
 
-// Each viewer gets their own projection of the state; events are public.
-async function broadcast(io, roomId, state, events) {
-  for (const s of await io.in(roomId).fetchSockets()) {
-    s.emit(S2C.GAME_STATE, toPublicState(state, s.data.user.sub));
-  }
-  // Public events (RENT_CHARGED, MOVED, ...) for animations and the game log.
-  if (events.length) io.to(roomId).emit(S2C.GAME_EVENTS, events);
-}
-
 // Lets the service push changes it makes on its own (the auction timer running out).
 export function initGameBroadcast(io) {
   service.setNotifier((roomId, state, events) => {
@@ -78,9 +71,16 @@ export function registerGameHandlers(io, socket) {
     const parsed = actionSchema.safeParse(msg);
     if (!parsed.success) throw new AppError(400, 'BAD_ACTION');
 
-    const { state, events } = await service.dispatch(roomId, user.sub, parsed.data);
+    const run = () => service.dispatch(roomId, user.sub, parsed.data);
+    // starting holds the room lock: nobody may sit down or leave while the game is being created
+    const isStart = parsed.data.type === ACTIONS.START;
+    const { state, events } = isStart ? await lifecycle.startGame(roomId, run) : await run();
 
     await broadcast(io, roomId, state, events);
-    if (parsed.data.type === ACTIONS.START) await announce(io, roomId, 'game_started', {});
+    if (isStart) await announce(io, roomId, 'game_started', {});
+    // a bankrupt player loses their seat: they can only watch from now on
+    for (const event of events) {
+      if (event.type === 'BANKRUPT') await emitRoom(io, roomId, await lifecycle.eliminate(roomId, event.playerId));
+    }
   }));
 }

@@ -3,6 +3,7 @@ export const C2S = {
   ROOM_LEAVE: "room:leave",
   ROOM_SETTINGS: "room:settings",
   ROOM_KICK: "room:kick",
+  ROOM_TAKE_SEAT: "room:take-seat",
   CHAT_SEND: "chat:send",
   GAME_ACTION: "game:action",
 };

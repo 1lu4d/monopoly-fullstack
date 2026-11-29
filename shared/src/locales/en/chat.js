@@ -8,14 +8,13 @@ export default {
   invite: 'Invite link',
   copy: 'Copy',
   copied: 'Copied',
+  spectator: 'spectator',
   open: 'Open chat',
   close: 'Close',
   system: {
     player_joined: '{name} joined the room',
     player_left: '{name} left the room',
     player_kicked: '{name} was removed from the room',
-    player_disconnected: '{name} disconnected',
-    player_reconnected: '{name} is back',
     game_started: 'The game has started!'
   }
 }

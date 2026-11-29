@@ -106,7 +106,8 @@ export function toPublicState(state, viewerId, now = Date.now()) {
           cash: p.cash,
           inJail: !!p.jail,
           jailCards: p.jailCards,
-          bankrupt: p.bankrupt
+          bankrupt: p.bankrupt,
+          left: !!p.left // removed from the game (disconnected too long)
         }
       ])
     ),

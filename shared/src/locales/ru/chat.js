@@ -8,14 +8,13 @@ export default {
   invite: 'Ссылка-приглашение',
   copy: 'Скопировать',
   copied: 'Скопировано',
+  spectator: 'наблюдатель',
   open: 'Открыть чат',
   close: 'Закрыть',
   system: {
     player_joined: '{name} вошёл в комнату',
     player_left: '{name} вышел из комнаты',
     player_kicked: '{name} исключён из комнаты',
-    player_disconnected: '{name} отключился',
-    player_reconnected: '{name} вернулся',
     game_started: 'Игра началась!'
   }
 }

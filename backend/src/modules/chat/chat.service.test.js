@@ -33,8 +33,11 @@ describe('chat messages', () => {
     await failsWith(chat.send('r', anna, 'x'.repeat(CHAT_MAX_LENGTH + 1), clock), 'CHAT_TOO_LONG')
     await expect(chat.send('r', anna, 'x'.repeat(CHAT_MAX_LENGTH), clock)).resolves.toBeDefined()
   })
-  it('only players of the room can write', async () => {
-    await failsWith(chat.send('r', { sub: 'stranger' }, 'hi', clock), 'NOT_IN_ROOM')
+  it('players write with their colour; spectators are marked as such', async () => {
+    expect((await chat.send('r', anna, 'hi', clock)).spectator).toBe(false)
+    const watcher = await chat.send('r', { sub: 'watcher', name: 'Wendy' }, 'hi', clock)
+    expect(watcher).toMatchObject({ name: 'Wendy', userId: 'watcher', spectator: true })
+    expect(watcher.color).not.toBe('red')
   })
   it('allows one message per second per player', async () => {
     await chat.send('r', anna, 'one', clock)

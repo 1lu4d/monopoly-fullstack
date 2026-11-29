@@ -15,9 +15,9 @@ const CORNERS = new Set([0, 10, 20, 30]);
 // units (cqw), so it never gets cropped. On a very small board the tile texts are hidden
 // (only colours and glyphs stay); tapping a tile opens its details.
 // children = the centre of the board (logo, dice, the turn button).
-export function Board({ players, assets, onSelectTile, children }) {
+export function Board({ players, assets, offline = {}, onSelectTile, children }) {
   const assetsById = new Map(assets.map((asset) => [asset.id, asset]));
-  const playersByPosition = Object.values(players).reduce((grouped, player) => {
+  const playersByPosition = Object.values(players).filter((player) => !player.bankrupt).reduce((grouped, player) => {
     if (!grouped.has(player.pos)) grouped.set(player.pos, []);
     grouped.get(player.pos).push(player);
     return grouped;
@@ -46,7 +46,7 @@ export function Board({ players, assets, onSelectTile, children }) {
             <strong>{label}</strong>
             {asset && <small>${asset.price}</small>}
             <span className="tile-tokens">
-              {(playersByPosition.get(id) ?? []).map((player) => <span key={player.id} style={{ backgroundColor: player.color }} title={player.name}>{player.name.slice(0, 1).toUpperCase()}</span>)}
+              {(playersByPosition.get(id) ?? []).map((player) => <span key={player.id} className={offline[player.id] ? 'is-offline' : ''} style={{ backgroundColor: player.color }} title={player.name}>{player.name.slice(0, 1).toUpperCase()}</span>)}
             </span>
           </button>
         );
