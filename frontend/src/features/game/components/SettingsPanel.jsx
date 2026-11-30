@@ -70,7 +70,7 @@ function Choice({ settingKey, format, value, disabled, onChange }) {
 // are shown, so the same panel shows the room settings (waiting page) and the game rules.
 export function SettingsPanel({ settings, editable, onChange, showPresets = true }) {
   const visible = SETTINGS_UI.filter(({ key, visibleWhen }) => (
-    key in settings && Object.entries(visibleWhen ?? {}).every(([other, expected]) => settings[other] === expected)
+    key in settings && Object.entries(visibleWhen ?? {}).every(([other, expected]) => (Array.isArray(expected) ? expected.includes(settings[other]) : settings[other] === expected))
   ));
 
   return (

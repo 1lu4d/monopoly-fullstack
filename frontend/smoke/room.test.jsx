@@ -60,7 +60,14 @@ describe('waiting room', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Начать игру' }))
     expect(sendAction).toHaveBeenCalledWith(ACTIONS.START)
   })
-  it('leaving goes through leaveRoom', () => {
+  it('the logo is a plain link: going to the home page only drops the connection (the countdown starts), it does not leave the room', () => {
+    const { leaveRoom, container } = renderRoom()
+    const logo = container.querySelector('a.wordmark')
+    expect(logo.getAttribute('href')).toBe('/')
+    fireEvent.click(logo)
+    expect(leaveRoom).not.toHaveBeenCalled()
+  })
+  it('the "Leave room" button leaves at once', () => {
     const { leaveRoom } = renderRoom()
     fireEvent.click(screen.getByRole('button', { name: 'Покинуть комнату' }))
     expect(leaveRoom).toHaveBeenCalled()
@@ -76,7 +83,7 @@ describe('settings panel', () => {
   it('does not list the single-valued liquidation setting', () => {
     const { container } = panel()
     expect(container.textContent).not.toContain('liquidation')
-    expect(container.querySelectorAll('.setting-row')).toHaveLength(7) // players, cash, even building, supply, trading, auction, seconds
+    expect(container.querySelectorAll('.setting-row')).toHaveLength(8) // players, cash, even building, supply, trading, auction, seconds, mandatory auction
   })
   it('toggles and choices send a one-key patch', () => {
     const { container, onChange } = panel()
@@ -97,6 +104,26 @@ describe('settings panel', () => {
     expect(panel({ ...DEFAULT_SETTINGS, auction: 'turns' }).container.textContent).not.toContain('Секунд на ставку')
     cleanup()
     expect(panel({ ...DEFAULT_SETTINGS, auction: 'off' }).container.textContent).not.toContain('Секунд на ставку')
+  })
+  it('the mandatory-auction toggle sits with the auction settings and sends a one-key patch', () => {
+    const { container, onChange } = panel()
+    const row = container.querySelector('#setting-auctionMandatory').closest('.setting-row')
+    expect(row.textContent).toContain('Обязательный аукцион')
+    expect(row.textContent).toContain('Обязательность аукциона при отказе покупать по рыночной цене')
+    expect(container.querySelector('#setting-auctionMandatory').getAttribute('aria-checked')).toBe('true') // on by default
+    fireEvent.click(container.querySelector('#setting-auctionMandatory'))
+    expect(onChange).toHaveBeenLastCalledWith({ auctionMandatory: false })
+  })
+  it('the mandatory-auction toggle is shown for both auction modes and hidden when auctions are off', () => {
+    expect(panel({ ...DEFAULT_SETTINGS, auction: 'turns' }).container.querySelector('#setting-auctionMandatory')).toBeTruthy()
+    cleanup()
+    expect(panel({ ...DEFAULT_SETTINGS, auction: 'off' }).container.querySelector('#setting-auctionMandatory')).toBeNull()
+  })
+  it('a guest sees the toggle read-only', () => {
+    const { container } = panel({ ...DEFAULT_SETTINGS, auctionMandatory: false }, false)
+    const toggle = container.querySelector('#setting-auctionMandatory')
+    expect(toggle.disabled).toBe(true)
+    expect(toggle.getAttribute('aria-checked')).toBe('false')
   })
   it('seconds are offered as choices and sent as numbers', () => {
     const { onChange } = panel()

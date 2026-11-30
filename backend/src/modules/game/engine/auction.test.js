@@ -125,6 +125,39 @@ describe('refusing to buy = ending the turn on an unowned property', () => {
   })
 })
 
+describe('the mandatory-auction rule', () => {
+  it('is on by default: ending the turn without buying opens the auction', () => {
+    expect(DEFAULT_RULES.auctionMandatory).toBe(true)
+    expect(act(standing(), 'a', ACTIONS.END_TURN).state.phase).toBe('AUCTION')
+  })
+  it('when switched off, ending the turn just ends it and the property stays unowned', () => {
+    const { state, events } = act(standing(three, { auctionMandatory: false }), 'a', ACTIONS.END_TURN)
+    expect(state.phase).toBe('ROLL')
+    expect(state.order[state.turn]).toBe('b')
+    expect(state.auction).toBeNull()
+    expect(state.owners[6]).toBeUndefined()
+    expect(events.map((e) => e.type)).not.toContain('AUCTION_STARTED')
+  })
+  it('when switched off, the Auction button still works', () => {
+    const g = standing(three, { auctionMandatory: false })
+    expect(act(g, 'a', ACTIONS.START_AUCTION).state.phase).toBe('AUCTION')
+  })
+  it('works the same for the turn-based auction', () => {
+    const g = standing(three, { auction: 'turns', auctionMandatory: false })
+    expect(act(g, 'a', ACTIONS.END_TURN).state.phase).toBe('ROLL')
+    expect(act(standing(three, { auction: 'turns' }), 'a', ACTIONS.END_TURN).state.phase).toBe('AUCTION')
+  })
+  it('games saved before the rule existed keep the old behaviour (auction is mandatory)', () => {
+    const g = standing()
+    delete g.rules.auctionMandatory
+    expect(act(g, 'a', ACTIONS.END_TURN).state.phase).toBe('AUCTION')
+  })
+  it('only true / false are valid values', () => {
+    expect(() => createRules({ auctionMandatory: 'yes' })).toThrow('INVALID_RULES')
+    expect(createRules({ auctionMandatory: false }).auctionMandatory).toBe(false)
+  })
+})
+
 describe('realtime bidding', () => {
   it('anyone can bid, in any order, raising the price by 5 / 50 / 100', () => {
     let { state } = started()

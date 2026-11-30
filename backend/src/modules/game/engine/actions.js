@@ -3,6 +3,7 @@ import { BOARD, isPurchasableAsset } from './board.js'
 import { GameRuleError, allowed } from './errors.js'
 import { assertCanStartAuction, passAuction, placeBid, startAuction } from './auction.js'
 import { acceptTrade, cancelTrade, counterTrade, createTrade, declineTrade } from './trades.js'
+import { rulesOf } from './settings.js'
 import { assertCanBuild, assertCanSellBuilding, hasBuildingsInSet, sellPrice } from './buildings.js'
 import {
   buildingLevel,
@@ -261,7 +262,10 @@ export const actions = {
       const playerId = currentPlayerId(state)
       // Leaving an unowned property you stand on without buying it = refusing it -> auction.
       // (The turn is NOT ended; the player presses "end turn" again once the auction is over.)
-      if (allowed(assertCanStartAuction, state, playerId)) return startAuction(state, ctx)
+      // (only when the room's rules make the auction mandatory; otherwise the property stays unowned)
+      if (rulesOf(state).auctionMandatory !== false && allowed(assertCanStartAuction, state, playerId)) {
+        return startAuction(state, ctx)
+      }
       if (state.extraRoll) {
         // rolled doubles: same player rolls again
         state.extraRoll = false

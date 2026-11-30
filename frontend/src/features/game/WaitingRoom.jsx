@@ -24,7 +24,7 @@ export function WaitingRoom({ room, connection, sendAction, sendChat, updateSett
   return (
     <main className="room-page">
       <header className="topbar">
-        <Link className="wordmark" to="/" onClick={(event) => { event.preventDefault(); leaveRoom(); }}><span>M</span> MONOPOLY</Link>
+        <Link className="wordmark" to="/"><span>M</span> MONOPOLY</Link>
         <div className="game-top-meta">
           <span className="room-code">КОД КОМНАТЫ <strong>{room.id}</strong></span>
           <span className={`connection-label ${connection}`}><i />{connection === 'connected' ? 'В сети' : 'Переподключение…'}</span>

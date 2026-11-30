@@ -6,21 +6,27 @@ import { BuildingMarks } from './BuildingMarks.jsx';
 const levelKey = (level) => (level >= 5 ? 'hotel' : `house${level}`);
 
 // Details of a tile (opened by clicking it on the board).
-export function TileDetails({ tileId, game, onClose }) {
+export function TileDetails({ tileId, jail = false, game, onClose }) {
   useEffect(() => {
     const onKey = (event) => { if (event.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const asset = game.assets.find((item) => item.id === tileId);
-  const special = SPECIAL_TILES[tileId];
+  const asset = jail ? null : game.assets.find((item) => item.id === tileId);
+  const special = jail ? undefined : SPECIAL_TILES[tileId];
   const owner = asset?.ownerId ? game.players[asset.ownerId] : null;
 
   return (
     <div className="tile-overlay" role="dialog" aria-modal="true" onClick={onClose}>
       <article className="tile-popup" onClick={(event) => event.stopPropagation()}>
-        {asset ? (
+        {jail ? (
+          <>
+            <i className="tile-popup-band jail-band" />
+            <h2>{text('tiles.jailCard.name')}</h2>
+            <p className="muted">{text('tiles.jailCard.description')}</p>
+          </>
+        ) : asset ? (
           <>
             <i className={`tile-popup-band property-color-${asset.color ?? 'neutral'}`} />
             <h2>{asset.name}</h2>

@@ -97,7 +97,7 @@ describe('room settings', () => {
   })
   it('rejects unknown settings and invalid values', async () => {
     const id = await lobby()
-    for (const patch of [{ nope: 1 }, { auction: 'dutch' }, { auctionSeconds: 7 }, { startingCash: 499 }, { startingCash: 10001 }, { startingCash: 1500.5 }, { startingCash: '2000' }, { trading: 'yes' }, { liquidation: 'mortgage' }, null, [], 'x']) {
+    for (const patch of [{ nope: 1 }, { auction: 'dutch' }, { auctionSeconds: 7 }, { startingCash: 499 }, { startingCash: 10001 }, { startingCash: 1500.5 }, { startingCash: '2000' }, { trading: 'yes' }, { auctionMandatory: 'yes' }, { liquidation: 'mortgage' }, null, [], 'x']) {
       await failsWith(service.updateSettings(id, 'h', patch), 'INVALID_SETTINGS')
     }
   })

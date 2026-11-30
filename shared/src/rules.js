@@ -21,6 +21,10 @@ export const RULE_OPTIONS = {
   // 'off'      = no auctions, the property just stays unowned.
   auction: ['realtime', 'turns', 'off'],
   auctionSeconds: [5, 10, 15, 20, 30],
+  // true  = a player who ends the turn without buying the unowned property they stand on
+  //         (refusing to buy it at the market price) triggers an auction automatically;
+  // false = the property just stays unowned; an auction starts only with the "Auction" button.
+  auctionMandatory: [true, false],
   // Trading between players (money and properties), also out of turn.
   trading: [true, false],
   // Money every player starts with.
@@ -40,6 +44,7 @@ export const DEFAULT_RULES = Object.freeze({
   buildingSupply: 'classic',
   auction: 'realtime',
   auctionSeconds: 10,
+  auctionMandatory: true,
   trading: true,
   startingCash: 1500,
 })
@@ -52,7 +57,7 @@ export const DEFAULT_SETTINGS = Object.freeze({ ...DEFAULT_RULES, maxPlayers: 6 
 export const PRESETS = { classic: { ...DEFAULT_RULES } }
 
 // What the settings panel shows, in order. `control`: toggle | choice | range.
-// `visibleWhen`: show only when another setting has this value. liquidation is not listed
+// `visibleWhen`: show only when another setting has this value (or one of these values). liquidation is not listed
 // on purpose: it has a single value until mortgages exist.
 export const SETTINGS_UI = [
   { key: 'maxPlayers', control: 'range' },
@@ -62,6 +67,7 @@ export const SETTINGS_UI = [
   { key: 'trading', control: 'toggle' },
   { key: 'auction', control: 'choice' },
   { key: 'auctionSeconds', control: 'choice', format: 'seconds', visibleWhen: { auction: 'realtime' } },
+  { key: 'auctionMandatory', control: 'toggle', visibleWhen: { auction: ['realtime', 'turns'] } },
 ]
 
 export const isRange = (option) => !Array.isArray(option)

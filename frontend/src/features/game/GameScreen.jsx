@@ -90,7 +90,7 @@ function ActionPanel({ game, me, myTurn, pendingAction, sendAction }) {
                       {game.rules?.auction !== 'off' && (
                         <button className="auction-button" disabled={!game.canAuction || !!pendingAction} onClick={() => sendAction(ACTIONS.START_AUCTION)}>Выставить на аукцион</button>
                       )}
-                      {game.rules?.auction !== 'off' && <span className="muted">{me.cash < currentAsset.price ? 'Не хватает денег: можно только выставить на аукцион. ' : ''}Если завершить ход, не купив клетку, она уйдёт на аукцион.</span>}
+                      {game.rules?.auction !== 'off' && <span className="muted">{me.cash < currentAsset.price ? 'Не хватает денег: можно только выставить на аукцион. ' : ''}{game.rules?.auctionMandatory !== false && 'Если завершить ход, не купив клетку, она уйдёт на аукцион.'}</span>}
                     </>
                   )
             ) : <span className="muted">Владелец: {game.players[currentAsset.ownerId]?.name ?? 'другой игрок'}</span>}
@@ -110,12 +110,13 @@ function ActionPanel({ game, me, myTurn, pendingAction, sendAction }) {
 
 export function GameScreen({ room, game, connection, error, pendingAction, sendAction, sendChat, takeSeat }) {
   const events = useGameStore((state) => state.events);
-  const [tileId, setTileId] = useState(null);
+  const [details, setDetails] = useState(null); // what the details window shows: { tileId } or { jail: true }
 
   const myTurn = game.currentPlayerId === game.you;
   const me = game.players[game.you];
   const currentPlayer = game.players[game.currentPlayerId];
   const ownedAssets = game.assets.filter((asset) => asset.ownerId === game.you).sort(byColor);
+  const jailCards = me?.jailCards ?? 0; // Get Out of Jail Free cards are listed after the properties
   const canSell = myTurn && ['ROLL', 'ACTION', 'DEBT'].includes(game.phase) && !pendingAction;
   const winner = game.winnerId ? game.players[game.winnerId] : null;
   const offline = room.offline ?? {};
@@ -125,7 +126,7 @@ export function GameScreen({ room, game, connection, error, pendingAction, sendA
     <main className="game-page">
       <CardModal players={game.players} />
       <AuctionModal game={game} sendAction={sendAction} pendingAction={pendingAction} />
-      {tileId !== null && <TileDetails tileId={tileId} game={game} onClose={() => setTileId(null)} />}
+      {details && <TileDetails tileId={details.tileId} jail={details.jail} game={game} onClose={() => setDetails(null)} />}
       <header className="topbar game-topbar">
         <Link className="wordmark" to="/"><span>M</span> MONOPOLY</Link>
         <div className="game-top-meta">
@@ -137,7 +138,7 @@ export function GameScreen({ room, game, connection, error, pendingAction, sendA
       <div className="shell game-shell">
         <ChatDock roomId={room.id} sendChat={sendChat} />
         <section className="board-column">
-          <Board players={game.players} assets={game.assets} offline={offline} onSelectTile={setTileId}>
+          <Board players={game.players} assets={game.assets} offline={offline} onSelectTile={(id) => setDetails({ tileId: id })}>
             <BoardCenter game={game} offline={offline} myTurn={myTurn} currentPlayer={currentPlayer} winner={winner} pendingAction={pendingAction} sendAction={sendAction} />
           </Board>
         </section>
@@ -156,11 +157,11 @@ export function GameScreen({ room, game, connection, error, pendingAction, sendA
           {!spectator && <ActionPanel game={game} me={me} myTurn={myTurn} pendingAction={pendingAction} sendAction={sendAction} />}
           {!spectator && <TradesPanel game={game} sendAction={sendAction} pendingAction={pendingAction} />}
           {!spectator && <section className="sidebar-card">
-            <div className="sidebar-title"><h2>Ваши активы</h2><span>{ownedAssets.length}</span></div>
-            {ownedAssets.length ? (
+            <div className="sidebar-title"><h2>Ваши активы</h2><span>{ownedAssets.length + jailCards}</span></div>
+            {ownedAssets.length + jailCards > 0 ? (
               <ul className="asset-list">{ownedAssets.map((asset) => (
                 <li key={asset.id}>
-                  <span><i style={{ backgroundColor: `var(--property-${asset.color ?? 'neutral'})` }} />{asset.name}<BuildingMarks level={asset.buildings} /></span>
+                  <span><button type="button" className="asset-name" title="Показать карточку" onClick={() => setDetails({ tileId: asset.id })}><i style={{ backgroundColor: `var(--property-${asset.color ?? 'neutral'})` }} />{asset.name}</button><BuildingMarks level={asset.buildings} /></span>
                   <div className="asset-actions">
                     {asset.type === 'property' && (
                       <>
@@ -170,6 +171,10 @@ export function GameScreen({ room, game, connection, error, pendingAction, sendA
                     )}
                     <button disabled={!canSell || !asset.canSell} title={asset.canSell ? undefined : 'Сначала продайте все постройки этого цвета'} onClick={() => sendAction(ACTIONS.SELL_ASSET, { tileId: asset.id })}>Продать · ${Math.floor(asset.price / 2)}</button>
                   </div>
+                </li>
+              ))}{Array.from({ length: jailCards }, (_, index) => (
+                <li key={`jail-${index}`} className="asset-jail">
+                  <span><button type="button" className="asset-name" title="Показать карточку" onClick={() => setDetails({ jail: true })}><i className="jail-dot" />Выход из тюрьмы</button></span>
                 </li>
               ))}</ul>
             ) : <p className="muted small-copy">Пока у вас нет недвижимости.</p>}

@@ -20,6 +20,10 @@ export default {
     parking: 'Free parking. Nothing happens.',
     gotojail: 'Go directly to jail without collecting the Go salary.'
   },
+  jailCard: {
+    name: 'Get Out of Jail Free',
+    description: 'Keep this card: when you are in jail you can use it to get out for free instead of paying the $50 fine. You can trade the card to another player. A used card goes back to its deck.'
+  },
   details: {
     price: 'Price',
     owner: 'Owner',

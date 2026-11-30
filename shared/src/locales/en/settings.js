@@ -19,7 +19,11 @@ export default {
       hint: 'What happens when a player does not buy an unowned property.',
       options: { realtime: 'Real time', turns: 'Turn-based', off: 'Off' }
     },
-    auctionSeconds: { label: 'Seconds per bid', hint: 'The countdown restarts after every bid.' }
+    auctionSeconds: { label: 'Seconds per bid', hint: 'The countdown restarts after every bid.' },
+    auctionMandatory: {
+      label: 'Mandatory auction',
+      hint: 'Whether refusing to buy at the market price forces an auction: when a player ends the turn without buying the unowned property they stand on, it is auctioned automatically. When off, it stays unowned (an auction starts only with the button).'
+    }
   },
   seconds: '{n} s',
   on: 'On',

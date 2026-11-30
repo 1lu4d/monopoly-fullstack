@@ -191,3 +191,83 @@ describe('sorting', () => {
     expect(ids).toEqual([1, 3, 6, 21, 39, 5, 12, 28])
   })
 })
+
+describe('your assets', () => {
+  const owned = (g) => { Object.assign(g.owners, { 39: 'a', 5: 'a', 1: 'a', 12: 'a' }) }
+  const list = (container) => container.querySelectorAll('.game-sidebar .asset-list li')
+  it('lists the properties by colour and the Get Out of Jail Free cards last, all alike', () => {
+    const { container } = renderGame(stateFor('a', (g) => { owned(g); g.players.a.jailCards = 2 }))
+    const names = [...list(container)].map((li) => li.querySelector('.asset-name').textContent)
+    expect(names.map((n) => n.slice(0, 8))).toEqual(['Mediterr', 'Broadwal', 'Reading ', 'Electric', 'Выход из', 'Выход из'])
+    expect(container.querySelectorAll('.asset-jail')).toHaveLength(2)
+    expect([...list(container)].slice(-2).every((li) => li.classList.contains('asset-jail'))).toBe(true)
+    expect(container.querySelector('.asset-jail button.asset-name').textContent).toBe('Выход из тюрьмы')
+    expect(container.querySelector('.asset-jail').querySelectorAll('button')).toHaveLength(1) // nothing to build or sell
+  })
+  it('the counter includes the jail cards; with only a jail card the list is not empty', () => {
+    const { container } = renderGame(stateFor('a', (g) => { owned(g); g.players.a.jailCards = 1 }))
+    expect([...container.querySelectorAll('.sidebar-title')].find((t) => t.textContent.includes('Ваши активы')).querySelector('span').textContent).toBe('5')
+    cleanup()
+    const only = renderGame(stateFor('a', (g) => { g.players.a.jailCards = 1 }))
+    expect(only.container.textContent).not.toContain('Пока у вас нет недвижимости')
+    expect(only.container.querySelectorAll('.asset-jail')).toHaveLength(1)
+  })
+  it('no jail cards: no jail rows', () => {
+    const { container } = renderGame(stateFor('a', owned))
+    expect(container.querySelectorAll('.asset-jail')).toHaveLength(0)
+  })
+  it('clicking a property card in the list opens the same details window as clicking it on the board', () => {
+    const { container } = renderGame(stateFor('a', (g) => { owned(g); g.buildings = {} }))
+    fireEvent.click(within(list(container)[0]).getByRole('button', { name: /Mediterranean/ }))
+    const fromList = document.querySelector('.tile-popup').innerHTML
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(document.querySelector('.tile-popup')).toBeNull()
+    fireEvent.click(container.querySelectorAll('.board-tile')[1])
+    expect(document.querySelector('.tile-popup').innerHTML).toBe(fromList)
+    expect(document.querySelectorAll('.rent-table li')).toHaveLength(7)
+  })
+  it('clicking a railroad card shows its rent table too', () => {
+    const { container } = renderGame(stateFor('a', owned))
+    fireEvent.click(within(container.querySelector('.game-sidebar .asset-list')).getByRole('button', { name: /Reading/ }))
+    expect(document.querySelector('.tile-popup').textContent).toContain('4 железные дороги')
+  })
+  it('clicking a jail card shows the hint about the card', () => {
+    const { container } = renderGame(stateFor('a', (g) => { g.players.a.jailCards = 1 }))
+    fireEvent.click(container.querySelector('.asset-jail button'))
+    const popup = document.querySelector('.tile-popup')
+    expect(popup.querySelector('h2').textContent).toBe('Выход из тюрьмы')
+    expect(popup.textContent).toContain('штрафа $50')
+    expect(popup.textContent).toContain('обменять')
+    expect(popup.querySelector('.rent-table')).toBeNull()
+    fireEvent.click(document.querySelector('.tile-overlay')) // click outside closes it
+    expect(document.querySelector('.tile-popup')).toBeNull()
+  })
+  it('the sell / build buttons do not open the details window', () => {
+    const { container, sendAction } = renderGame(stateFor('a', owned))
+    fireEvent.click(within(list(container)[0]).getByRole('button', { name: /Продать/ }))
+    expect(document.querySelector('.tile-popup')).toBeNull()
+  })
+})
+
+describe('the hint about a refused purchase', () => {
+  const onUnowned = (rules = {}) => stateFor('a', (g) => {
+    g.phase = 'ACTION'
+    g.players.a.pos = 6
+    Object.assign(g.rules, rules)
+  })
+  it('says the property goes to auction when the auction is mandatory', () => {
+    const { container } = renderGame(onUnowned())
+    expect(container.querySelector('.landed-card').textContent).toContain('она уйдёт на аукцион')
+    expect(screen.getByRole('button', { name: 'Выставить на аукцион' })).toBeTruthy()
+  })
+  it('does not say so when the auction is not mandatory, but the Auction button stays', () => {
+    const { container } = renderGame(onUnowned({ auctionMandatory: false }))
+    expect(container.querySelector('.landed-card').textContent).not.toContain('она уйдёт на аукцион')
+    expect(screen.getByRole('button', { name: 'Выставить на аукцион' })).toBeTruthy()
+  })
+  it('without auctions there is neither button nor hint', () => {
+    const { container } = renderGame(onUnowned({ auction: 'off' }))
+    expect(container.querySelector('.landed-card').textContent).not.toContain('аукцион')
+    expect(screen.queryByRole('button', { name: 'Выставить на аукцион' })).toBeNull()
+  })
+})

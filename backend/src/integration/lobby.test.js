@@ -255,11 +255,11 @@ describe('presence', () => {
 describe('starting the game', () => {
   it('uses the room settings, announces the start and freezes the settings', async () => {
     const { roomId, people: [host, guest] } = await lobby()
-    await host.settings({ startingCash: 2000, auction: 'turns', trading: false })
+    await host.settings({ startingCash: 2000, auction: 'turns', trading: false, auctionMandatory: false })
     expect((await host.act(ACTIONS.START)).ok).toBe(true)
     await sleep(60)
     expect(host.seen.game.at(-1).players.h.cash).toBe(2000)
-    expect(host.seen.game.at(-1).rules).toMatchObject({ auction: 'turns', trading: false, startingCash: 2000 })
+    expect(host.seen.game.at(-1).rules).toMatchObject({ auction: 'turns', trading: false, startingCash: 2000, auctionMandatory: false })
     expect(guest.keys()).toContain('game_started:')
     expect(await host.settings({ trading: true })).toMatchObject({ ok: false, code: 'GAME_STARTED' })
     expect(await host.kick('g1')).toMatchObject({ ok: false, code: 'GAME_STARTED' })

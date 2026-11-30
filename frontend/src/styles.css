@@ -449,3 +449,10 @@ html { font-size: clamp(16px, 0.8vmin + 5px, 30px); }
 .seat-card h2, .seat-card p { margin: 0; }
 .seat-card h2 { font: 800 1.6rem/1.15 'Segoe UI', sans-serif; letter-spacing: -.03em; }
 .seat-card .primary-button { width: 100%; }
+
+/* clickable asset cards in "Your assets" + the Get Out of Jail Free cards */
+.asset-name { display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: inherit; text-align: left; cursor: pointer; }
+.asset-name:hover { text-decoration: underline; }
+.asset-list li.asset-jail { border: 2px dashed #e08a1e; border-radius: 10px; background: #fff8ee; padding: 6px 10px; }
+.asset-list .jail-dot { width: 8px; height: 14px; border-radius: 2px; background: #e08a1e; }
+.jail-band { background: repeating-linear-gradient(45deg, #e08a1e, #e08a1e 8px, #f3c27d 8px, #f3c27d 16px); }
