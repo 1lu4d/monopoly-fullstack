@@ -104,4 +104,17 @@ describe('presence', () => {
     vi.advanceTimersByTime(1)
     expect(offline).toHaveBeenCalled()
   })
+  it('lists every connection that counts as "in the room"', () => {
+    presence.connect('r', 'a', 's1')
+    presence.connect('r', 'a', 's2')
+    presence.connect('r2', 'b', 's3')
+    expect(presence.tracked()).toEqual([
+      { roomId: 'r', userId: 'a', socketId: 's1' },
+      { roomId: 'r', userId: 'a', socketId: 's2' },
+      { roomId: 'r2', userId: 'b', socketId: 's3' }
+    ])
+    presence.disconnect('r', 'a', 's1')
+    presence.disconnect('r2', 'b', 's3')
+    expect(presence.tracked()).toEqual([{ roomId: 'r', userId: 'a', socketId: 's2' }])
+  })
 })

@@ -6,10 +6,13 @@ import { Server } from 'socket.io'
 import { io as connect } from 'socket.io-client'
 import { C2S, S2C, ACTIONS, MAX_SPECTATORS } from '@monopoly/shared'
 
-const db = vi.hoisted(() => ({ rooms: new Map(), chat: new Map(), games: new Map() }))
+const db = vi.hoisted(() => ({ rooms: new Map(), chat: new Map(), games: new Map(), delay: 0 }))
 vi.mock('../modules/rooms/rooms.repository.js', () => ({
   save: async (room) => { db.rooms.set(room.id, structuredClone(room)) },
-  find: async (id) => structuredClone(db.rooms.get(id) ?? null)
+  find: async (id) => {
+    if (db.delay) await new Promise((resolve) => setTimeout(resolve, db.delay)) // makes a join slow, on demand
+    return structuredClone(db.rooms.get(id) ?? null)
+  }
 }))
 vi.mock('../modules/chat/chat.repository.js', () => ({
   append: async (roomId, message) => { db.chat.set(roomId, [...(db.chat.get(roomId) ?? []), message].slice(-100)) },
@@ -21,7 +24,7 @@ vi.mock('../modules/game/game.repository.js', () => ({
 }))
 
 const rooms = await import('../modules/rooms/rooms.service.js')
-const { registerRoomHandlers, initRoomPresence } = await import('../modules/rooms/rooms.handlers.js')
+const { registerRoomHandlers, initRoomPresence, trackedConnections } = await import('../modules/rooms/rooms.handlers.js')
 const { registerChatHandlers } = await import('../modules/chat/chat.handlers.js')
 const { registerGameHandlers, initGameBroadcast } = await import('../modules/game/game.handlers.js')
 
@@ -39,7 +42,7 @@ beforeAll(async () => {
     next()
   })
   initGameBroadcast(io)
-  initRoomPresence(io, { graceMs: 150 })
+  initRoomPresence(io, { graceMs: 150, reconcileMs: 50 })
   io.on('connection', (socket) => {
     registerRoomHandlers(io, socket)
     registerChatHandlers(io, socket)
@@ -49,7 +52,7 @@ beforeAll(async () => {
   url = `http://localhost:${httpServer.address().port}`
 })
 afterAll(async () => { io.close(); await new Promise((resolve) => httpServer.close(resolve)) })
-beforeEach(() => { db.rooms.clear(); db.chat.clear(); db.games.clear() })
+beforeEach(() => { db.rooms.clear(); db.chat.clear(); db.games.clear(); db.delay = 0 })
 afterEach(() => { while (clients.length) clients.pop().disconnect() })
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -458,5 +461,49 @@ describe('bankruptcy', () => {
     expect(g1.lastRoom().hostId).toBe('g1')
     expect(g1.seen.game.at(-1).players.h.bankrupt).toBe(true)
     expect(await host.take()).toMatchObject({ ok: false, code: 'ELIMINATED' })
+  })
+})
+
+describe('connections that vanish without a clean goodbye', () => {
+  it('a missed disconnect event is noticed anyway: the countdown starts', async () => {
+    const { people: [host, guest] } = await lobby()
+    const serverSide = [...io.sockets.sockets.values()].find((s) => s.data.user.sub === 'g1')
+    serverSide.removeAllListeners('disconnect') // as if the server never heard about it
+    guest.socket.disconnect()
+    await sleep(90) // the sweep runs every 50 ms, the countdown lasts 150 ms
+    expect(Object.keys(host.lastRoom().offline)).toEqual(['g1'])
+    await sleep(300)
+    expect(host.lastRoom().players.map((p) => p.id)).toEqual(['h']) // and the countdown runs out as usual
+  })
+  it('in a running game too: the player is taken out after the countdown', async () => {
+    const { roomId, people: [host, guest] } = await lobby(['h', 'g1', 'g2'])
+    await host.act(ACTIONS.START)
+    await sleep(40)
+    const serverSide = [...io.sockets.sockets.values()].find((s) => s.data.user.sub === 'g1')
+    serverSide.removeAllListeners('disconnect')
+    guest.socket.disconnect()
+    await sleep(500)
+    expect((await rooms.getRoom(roomId)).eliminated).toEqual(['g1'])
+  })
+  it('a socket that dies while its join is still running leaves no ghost seat', async () => {
+    const { roomId, people: [host] } = await lobby(['h'])
+    const late = await client('g2')
+    db.delay = 60 // every storage read takes a moment: the join is still busy when the socket goes
+    late.socket.emit(C2S.ROOM_JOIN, { roomId })
+    late.socket.disconnect()
+    await sleep(900)
+    db.delay = 0
+    expect(trackedConnections().filter((c) => c.userId === 'g2')).toEqual([]) // nothing counted as connected
+    await sleep(300)
+    expect((await rooms.getRoom(roomId)).players.map((p) => p.id)).toEqual(['h']) // the seat expired
+    expect(host.lastRoom().players.map((p) => p.id)).toEqual(['h'])
+  })
+  it('a normal join leaves exactly one tracked connection per tab', async () => {
+    const { roomId, people: [host] } = await lobby(['h'])
+    const tab = await client('h'); await tab.join(roomId)
+    expect(trackedConnections().filter((c) => c.userId === 'h')).toHaveLength(2)
+    tab.socket.disconnect()
+    await sleep(100)
+    expect(trackedConnections().filter((c) => c.userId === 'h')).toHaveLength(1)
   })
 })

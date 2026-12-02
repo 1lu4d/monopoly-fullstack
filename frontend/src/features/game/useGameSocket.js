@@ -38,6 +38,14 @@ export function useGameSocket(roomId) {
       setError(getUserMessage({ code: error.message === 'UNAUTHORIZED' ? 'UNAUTHORIZED' : 'NETWORK_ERROR' }));
     };
     const onKicked = () => navigate('/', { replace: true, state: { notice: 'KICKED' } });
+    // Leaving the page (closing the tab, typing another address, going back): say goodbye to the
+    // server at once instead of waiting for the browser or the network to cut the connection.
+    // A page restored from the back/forward cache has no connection any more: reconnect
+    // (the 'connect' handler joins the room again).
+    const onPageHide = () => socket.disconnect();
+    const onPageShow = (event) => { if (event.persisted) socket.connect(); };
+    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('pageshow', onPageShow);
     socket.on('connect', join);
     socket.on(S2C.ROOM_STATE, setRoom);
     socket.on(S2C.ROOM_KICKED, onKicked);
@@ -49,6 +57,8 @@ export function useGameSocket(roomId) {
     socket.on('connect_error', onConnectError);
     socket.connect();
     return () => {
+      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('pageshow', onPageShow);
       socket.off('connect', join);
       socket.off(S2C.ROOM_STATE, setRoom);
       socket.off(S2C.ROOM_KICKED, onKicked);

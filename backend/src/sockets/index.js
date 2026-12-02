@@ -6,7 +6,8 @@ import { registerChatHandlers } from '../modules/chat/chat.handlers.js';
 import { registerGameHandlers, initGameBroadcast } from '../modules/game/game.handlers.js';
 
 export function createSocketServer(httpServer) {
-  const io = new Server(httpServer, { cors: { origin: config.clientOrigin } });
+  // a dead connection is noticed after at most pingInterval + pingTimeout (default would be 45 s)
+  const io = new Server(httpServer, { cors: { origin: config.clientOrigin }, pingInterval: 10_000, pingTimeout: 8_000 });
 
   initGameBroadcast(io);
   initRoomPresence(io);

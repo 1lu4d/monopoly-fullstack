@@ -8,7 +8,7 @@ import { DISCONNECT_GRACE_MS } from '@monopoly/shared';
 //   onReconnect(room, user)             they came back before the deadline
 //   onOffline(room, user)               the deadline passed
 export function createPresence({ graceMs = DISCONNECT_GRACE_MS, onDisconnect, onReconnect, onOffline }) {
-  const sockets = new Map(); // "room:user" -> Set of socket ids
+  const sockets = new Map(); // "room:user" -> { roomId, userId, ids: Set of socket ids }
   const pending = new Map(); // "room:user" -> { roomId, userId, deadline, timer }
   const keyOf = (roomId, userId) => `${roomId}:${userId}`;
 
@@ -24,17 +24,17 @@ export function createPresence({ graceMs = DISCONNECT_GRACE_MS, onDisconnect, on
     connect(roomId, userId, socketId) {
       const key = keyOf(roomId, userId);
       const wasCounting = cancel(key);
-      if (!sockets.has(key)) sockets.set(key, new Set());
-      sockets.get(key).add(socketId);
+      if (!sockets.has(key)) sockets.set(key, { roomId, userId, ids: new Set() });
+      sockets.get(key).ids.add(socketId);
       if (wasCounting) onReconnect?.(roomId, userId);
     },
 
     disconnect(roomId, userId, socketId) {
       const key = keyOf(roomId, userId);
-      const set = sockets.get(key);
-      if (!set) return;
-      set.delete(socketId);
-      if (set.size > 0) return; // still connected from another tab
+      const entry = sockets.get(key);
+      if (!entry) return;
+      entry.ids.delete(socketId);
+      if (entry.ids.size > 0) return; // still connected from another tab
       sockets.delete(key);
       cancel(key);
       const deadline = Date.now() + graceMs;
@@ -59,6 +59,11 @@ export function createPresence({ graceMs = DISCONNECT_GRACE_MS, onDisconnect, on
       const result = {};
       for (const entry of pending.values()) if (entry.roomId === roomId) result[entry.userId] = entry.deadline;
       return result;
+    },
+
+    // every connection currently counted as "in the room" (to compare with the live sockets)
+    tracked() {
+      return [...sockets.values()].flatMap(({ roomId, userId, ids }) => [...ids].map((socketId) => ({ roomId, userId, socketId })));
     },
 
     isOnline: (roomId, userId) => sockets.has(keyOf(roomId, userId)),

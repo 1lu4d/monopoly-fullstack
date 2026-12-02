@@ -10,6 +10,7 @@ import { createPresence } from './presence.js';
 import * as service from './rooms.service.js';
 
 let presence = createPresence({});
+let reconcileTimer = null;
 const log = (what) => (error) => { if (error?.status !== 404) console.error(what, error); }; // 404: the room is gone already
 
 // What clients get as the room: the room + who is watching + who is disconnected (with the
@@ -36,7 +37,22 @@ async function assertSpectatorSpace(io, roomId, room, user) {
 // back (the countdown is shown to everyone). Then: in the lobby they are removed from the room;
 // in a running game they are taken out of the game (money and properties go to the bank) and
 // can only watch from then on.
-export function initRoomPresence(io, { graceMs = DISCONNECT_GRACE_MS } = {}) {
+// Safety net: the connections counted as "in the room" are compared with the sockets that really
+// exist. A connection that vanished without us noticing (a missed disconnect event, a socket that
+// died while its join was still running) starts the countdown like any other lost connection.
+function reconcile(io) {
+  for (const { roomId, userId, socketId } of presence.tracked()) {
+    const live = io.sockets.sockets.get(socketId);
+    if (!live || live.data.roomId !== roomId) presence.disconnect(roomId, userId, socketId);
+  }
+}
+
+export const trackedConnections = () => presence.tracked(); // for tests
+
+export function initRoomPresence(io, { graceMs = DISCONNECT_GRACE_MS, reconcileMs = 3000 } = {}) {
+  clearInterval(reconcileTimer);
+  reconcileTimer = setInterval(() => reconcile(io), reconcileMs);
+  reconcileTimer.unref?.();
   presence = createPresence({
     graceMs,
     onDisconnect: (roomId) => { emitRoom(io, roomId).catch(log('presence (disconnect) failed')); },
@@ -75,7 +91,12 @@ export function registerRoomHandlers(io, socket) {
     if (!seated) await assertSpectatorSpace(io, roomId, room, user);
     socket.data.roomId = roomId;
     await socket.join(roomId);
-    if (seated) presence.connect(roomId, user.sub, socket.id);
+    if (seated) {
+      presence.connect(roomId, user.sub, socket.id);
+      // the connection may have died while we were busy (its 'disconnect' event came too early to
+      // know the room): count it as lost now, otherwise the seat would never expire
+      if (socket.disconnected) presence.disconnect(roomId, user.sub, socket.id);
+    }
     await emitRoom(io, roomId, room);
     socket.emit(S2C.CHAT_HISTORY, await chat.history(roomId));
     if (added) await announce(io, roomId, 'player_joined', { name: user.name });
@@ -92,6 +113,7 @@ export function registerRoomHandlers(io, socket) {
     for (const other of await io.in(roomId).fetchSockets()) { // every open tab of this user sits now
       if (other.data.user.sub === user.sub) presence.connect(roomId, user.sub, other.id);
     }
+    if (socket.disconnected) presence.disconnect(roomId, user.sub, socket.id);
     await emitRoom(io, roomId, room);
     if (added) await announce(io, roomId, 'player_joined', { name: user.name });
     if (game) await broadcast(io, roomId, game.state, game.events);
