@@ -161,7 +161,7 @@ export function GameScreen({ room, game, connection, error, pendingAction, sendA
             {ownedAssets.length + jailCards > 0 ? (
               <ul className="asset-list">{ownedAssets.map((asset) => (
                 <li key={asset.id}>
-                  <span><button type="button" className="asset-name" title="Показать карточку" onClick={() => setDetails({ tileId: asset.id })}><i style={{ backgroundColor: `var(--property-${asset.color ?? 'neutral'})` }} />{asset.name}</button><BuildingMarks level={asset.buildings} /></span>
+                  <span><button type="button" className="asset-name" title="Показать карточку" onClick={() => setDetails({ tileId: asset.id })}><i style={{ backgroundColor: `var(--property-${asset.color ?? 'neutral'})` }} /><span className="asset-title">{asset.name}</span></button><BuildingMarks level={asset.buildings} /></span>
                   <div className="asset-actions">
                     {asset.type === 'property' && (
                       <>

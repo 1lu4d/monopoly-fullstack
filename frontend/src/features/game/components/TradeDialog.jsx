@@ -1,18 +1,64 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ACTIONS } from '@monopoly/shared';
 import { byColor } from '../../../lib/assets.js';
 import { useGameStore } from '../gameStore.js';
 
-const STEP = 10;
+const STEP = 10; // the slider moves in tens; the exact amount is typed in ($1 steps)
+
+// "Деньги: $120 из $1500": click the amount and type an exact value. Enter / click away applies it
+// (whole dollars, clamped to 0..max), Escape cancels.
+function CashEditor({ cash, max, onCash }) {
+  const [draft, setDraft] = useState(null); // null: the amount is shown, a string: it is being typed
+  const cancelled = useRef(false);
+
+  function commit() {
+    if (draft === null) return;
+    if (cancelled.current) { cancelled.current = false; return; }
+    const typed = Math.round(Number(draft));
+    setDraft(null);
+    if (draft.trim() !== '' && Number.isFinite(typed)) onCash(Math.min(max, Math.max(0, typed)));
+  }
+
+  return (
+    <span className="trade-cash-line">
+      Деньги:{' '}
+      {draft === null ? (
+        <button type="button" className="trade-cash-value" title="Нажмите, чтобы ввести точную сумму" onClick={() => { cancelled.current = false; setDraft(String(cash)); }}>${cash}</button>
+      ) : (
+        <span className="trade-cash-edit">
+          $<input
+            type="number"
+            className="trade-cash-input"
+            aria-label="Точная сумма"
+            min="0"
+            max={max}
+            step="1"
+            inputMode="numeric"
+            autoFocus
+            value={draft}
+            onFocus={(event) => event.target.select()}
+            onChange={(event) => setDraft(event.target.value)}
+            onBlur={commit}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') { event.preventDefault(); commit(); }
+              if (event.key === 'Escape') { event.stopPropagation(); cancelled.current = true; setDraft(null); }
+            }}
+          />
+        </span>
+      )}{' '}
+      <small>из ${max}</small>
+    </span>
+  );
+}
 
 function Column({ title, cash, max, onCash, assets, selected, onToggle, jailCards, jailSelected, onJail }) {
   return (
     <div className="trade-column">
       <h3>{title}</h3>
-      <label className="trade-slider">
-        <span>Деньги: <strong>${cash}</strong> <small>из ${max}</small></span>
-        <input type="range" min="0" max={max} step={STEP} value={cash} onChange={(event) => onCash(Number(event.target.value))} />
-      </label>
+      <div className="trade-slider">
+        <CashEditor cash={cash} max={max} onCash={onCash} />
+        <input type="range" aria-label="Деньги" min="0" max={max} step={STEP} value={cash} onChange={(event) => onCash(Number(event.target.value))} />
+      </div>
       {assets.length === 0 && jailCards === 0 ? <p className="muted">Нет недвижимости.</p> : (
         <ul className="trade-tiles">
           {assets.map((asset) => (

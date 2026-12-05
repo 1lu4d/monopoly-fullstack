@@ -8,7 +8,7 @@ import { useAuthStore } from '../src/features/auth/authStore.js'
 import { GameScreen } from '../src/features/game/GameScreen.jsx'
 import { WaitingRoom } from '../src/features/game/WaitingRoom.jsx'
 import { Money } from '../src/features/game/components/Money.jsx'
-import { Dice } from '../src/features/game/components/Dice.jsx'
+import { Dice, ROLL_MS } from '../src/features/game/components/Dice.jsx'
 import { byColor } from '../src/lib/assets.js'
 import { room, players, stateFor, stubMatchMedia, createGame, applyAction, toPublicState } from './helpers.jsx'
 
@@ -162,24 +162,29 @@ describe('balance', () => {
 })
 
 describe('dice', () => {
-  const pips = (container) => [...container.querySelectorAll('.die')].map((d) => d.querySelectorAll('.pip.on').length)
+  // 3D cubes: every die has 6 faces; the value is on data-value and that face carries the right pips
+  const values = (container) => [...container.querySelectorAll('.die')].map((d) => Number(d.dataset.value))
+  const pipsOfFace = (container, index, face) => container.querySelectorAll('.die')[index].querySelectorAll(`.die-face[data-face="${face}"] .pip.on`).length
   it('shows real pips for the rolled values', () => {
     const { container } = render(<Dice dice={[3, 6]} rollKey={0} />)
-    expect(pips(container)).toEqual([3, 6])
+    expect(values(container)).toEqual([3, 6])
+    expect(container.querySelectorAll('.die')[0].querySelectorAll('.die-face')).toHaveLength(6)
+    expect([1, 2, 3, 4, 5, 6].map((face) => pipsOfFace(container, 1, face))).toEqual([1, 2, 3, 4, 5, 6])
   })
-  it('tumbles when a new roll arrives and settles on the values', () => {
+  it('is thrown when a new roll arrives and settles on the values', () => {
     vi.useFakeTimers()
     const { container, rerender } = render(<Dice dice={[1, 1]} rollKey={0} />)
     expect(container.querySelector('.is-rolling')).toBeNull()
     rerender(<Dice dice={[4, 2]} rollKey={1} />)
     expect(container.querySelectorAll('.is-rolling')).toHaveLength(2)
-    act(() => { vi.advanceTimersByTime(900) })
+    act(() => { vi.advanceTimersByTime(ROLL_MS + 100) })
     expect(container.querySelector('.is-rolling')).toBeNull()
-    expect(pips(container)).toEqual([4, 2])
+    expect(values(container)).toEqual([4, 2])
   })
   it('blank dice before the first roll', () => {
     const { container } = render(<Dice dice={null} rollKey={0} />)
     expect(container.querySelectorAll('.die.is-blank')).toHaveLength(2)
+    expect(container.querySelector('.pip.on')).toBeNull()
   })
 })
 

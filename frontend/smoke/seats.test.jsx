@@ -151,7 +151,7 @@ describe('the game screen with disconnected and removed players', () => {
     const rows = [...container.querySelectorAll('.game-player')]
     expect(rows[0].querySelector('.offline-badge')).toBeNull()
     expect(rows[1].querySelector('.offline-badge').textContent).toBe('0:42')
-    expect(container.querySelector('.board .tile-tokens span.is-offline')).toBeTruthy()
+    expect(container.querySelector('.board .board-token.is-offline')).toBeTruthy()
     expect(container.querySelectorAll('.offline-badge')).toHaveLength(1)
   })
   it('a player who was removed shows as "left"; their token is gone from the board', () => {
@@ -159,7 +159,7 @@ describe('the game screen with disconnected and removed players', () => {
     const rows = [...container.querySelectorAll('.game-player')]
     expect(rows[2].textContent).toContain('Вышел из игры')
     expect(rows[2].className).toContain('bankrupt')
-    expect(container.querySelectorAll('.board .tile-tokens span')).toHaveLength(2) // a and b are on Start, c is not
+    expect(container.querySelectorAll('.board .board-token')).toHaveLength(2) // a and b are on Start, c is not
     expect(container.querySelectorAll('.board-center-players span')).toHaveLength(2)
   })
   it('a bankrupt player shows as bankrupt and also leaves the board', () => {
